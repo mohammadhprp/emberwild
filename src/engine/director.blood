@@ -71,9 +71,11 @@ fn object_site(t:Terrain,from:Point,kind:i64,world:i64,episode:i64)->Point {
     }
     best
 }
-// Greenwood WATER is only its seeded meandering river. Require a real
-// cardinal bank, and a nearby grove; bridges are not fishing sites.
-// Camp is dry ground in a grove, away from the bank and built landmarks.
+// The terrain sentinel WATER means different things in different habitats.
+// Actual fishable water: Greenwood river, Amber oasis pools (not its canyon),
+// Rustworks reclaimed canals/reservoir. Frostline lakes remain frozen;
+// underwater, vacuum, cave chasms and sky void are not shoreline fishing.
+// Actual wood: Greenwood canopy, Frostline pines, Cloud island tree groves.
 fn wooded_site(t:Terrain,at:Point)->bool {
     let trees:i64=0
     for ox in 0..7 {for oy in 0..7 {
@@ -81,13 +83,29 @@ fn wooded_site(t:Terrain,at:Point)->bool {
     }}
     trees>=4
 }
+fn fishable_realm(world:i64)->bool {
+    let r=realm_of(world);r==0||r==3||r==7
+}
+fn timber_realm(world:i64)->bool {
+    let r=realm_of(world);r==0||r==4||r==6
+}
+fn fish_water(t:Terrain,x:i64,y:i64)->bool {
+    if terrain_tile(t,x,y)!=WATER||!fishable_realm(t.seed){return false}
+    if realm_of(t.seed)==3 {
+        let lx=local_coord(x,SIZE);let ly=local_coord(y,SIZE)
+        return ellipse(lx,ly,15,30,4,3)||ellipse(lx,ly,53,60,4,3)
+    }
+    true
+}
 fn activity_site(t:Terrain,at:Point,activity:i64)->bool {
-    if realm_of(t.seed)!=0||!contains(t,at.x,at.y)||!world_fits(t,center(at.x),center(at.y)){return false}
+    if !contains(t,at.x,at.y)||!world_fits(t,center(at.x),center(at.y)){return false}
     let kind=terrain_tile(t,at.x,at.y)
     if kind!=GROUND {return false}
     let bank=terrain_tile(t,at.x-1,at.y)==WATER||terrain_tile(t,at.x+1,at.y)==WATER||terrain_tile(t,at.x,at.y-1)==WATER||terrain_tile(t,at.x,at.y+1)==WATER
-    if activity==10 {return bank&&wooded_site(t,at)}
-    if activity!=8||bank {return false}
+    if activity==10 {
+        return fish_water(t,at.x-1,at.y)||fish_water(t,at.x+1,at.y)||fish_water(t,at.x,at.y-1)||fish_water(t,at.x,at.y+1)
+    }
+    if activity!=8||!timber_realm(t.seed)||bank {return false}
     // At least one clear cardinal staging tile; the renderer places the
     // miniature fire toward an open side, not inside a tree or river.
     let open=terrain_tile(t,at.x-1,at.y)==GROUND||terrain_tile(t,at.x+1,at.y)==GROUND||terrain_tile(t,at.x,at.y-1)==GROUND||terrain_tile(t,at.x,at.y+1)==GROUND
@@ -177,7 +195,7 @@ fn director_choose(t:Terrain,d:Director,h:HabitatCache,toy:Toy,p:Player,sector:P
     let realm=realm_of(world)
     // A little life beyond daily necessities: a warm evening, practical work,
     // fishing where water exists, and unhurried moments by a viewpoint.
-    if realm==0&&moisture(world,tick)<50&&weather(world,tick)!=2 {
+    if timber_realm(world)&&moisture(world,tick)<50&&weather(world,tick)!=2 {
         let camp=contextual_site(t,from,8,tick,d.episode)
         if camp!=from {best=best_choice(t,d,best,Choice{target:camp,activity:8,site:-1,score:92+story_bias(world,sector,d,8)+(if day_phase(tick)>400 {48}else {0})},from,tick)}
     }
@@ -185,7 +203,7 @@ fn director_choose(t:Terrain,d:Director,h:HabitatCache,toy:Toy,p:Player,sector:P
         let wood=object_site(t,from,TREE,world,d.episode)
         if wood!=from {best=best_choice(t,d,best,Choice{target:wood,activity:9,site:-1,score:112+story_bias(world,sector,d,9)},from,tick)}
     }
-    if realm==0&&weather(world,tick)!=2 {
+    if fishable_realm(world)&&weather(world,tick)!=2 {
         let fish=contextual_site(t,from,10,tick,d.episode+17)
         if fish!=from {best=best_choice(t,d,best,Choice{target:fish,activity:10,site:-1,score:111+story_bias(world,sector,d,10)},from,tick)}
     }

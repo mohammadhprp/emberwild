@@ -391,7 +391,7 @@ static void role_hat(float x,float y,float z,float cell,int kind){
 static int ghost_look=1;
 static void family_ghost(float x,float y,float z,int id,bool player,int vx,int vy){
     float fx,fy;facing_art(&fx,&fy);float cell=player?.80f:.64f,depth=cell*.72f;
-    int role=player&&realm==0&&routine_remaining>0&&(routine_kind==8||routine_kind==10)?routine_kind:0;
+    int role=player&&routine_remaining>0&&(routine_kind==8||routine_kind==10)?routine_kind:0;
     float bob=(sinf(frame_tick*.072f+id*1.1f)+1)*.52f;
     if(role)bob=-.65f+(sinf(frame_tick*.035f)+1)*.13f;
     if(abs(vx)+abs(vy)>15)bob+=.65f*fabsf(sinf(frame_tick*.13f));
@@ -443,6 +443,15 @@ static void toy3(float x,float y){
 // dwelling. One little prop set, not a HUD or collectible. Suit environments
 // receive sealed equipment; no liquid cup or fire in vacuum or undersea.
 #include "campfire.inc"
+// Match Blood's semantic water: rendered WATER in the dunes may be a
+// canyon, while other realms use it for ice, void, or submerged passages.
+static bool fish_water3(int tx,int ty){
+    if(tile_at(tx,ty)!=WATER)return false;
+    if(realm==0||realm==7)return true;
+    if(realm!=3)return false;
+    int x=posmod(tx,MAP),y=posmod(ty,MAP);
+    return (x-15)*(x-15)*9+(y-30)*(y-30)*16<=144||(x-53)*(x-53)*9+(y-60)*(y-60)*16<=144;
+}
 static void routine3(float x,float y){
     if(!routine_kind||routine_remaining<=0)return;
     float fx,fy;facing_art(&fx,&fy);float lx=fy,ly=-fx;
@@ -479,10 +488,10 @@ static void routine3(float x,float y){
         for(int i=0;i<5;i++)box3(hx-dx*i*.65f,hy-dy*i*.65f,hz+i*swing*.34f,.65f,.65f,.8f,0xb48a5d);
         box3(hx,hy,hz-.2f,2.6f,2.0f,1.2f,0xb5c1c1);
         if(swing<.08f)for(int i=0;i<3;i++)box3(ax+lx*(i-1)*2,ay+ly*(i-1)*2,2.9f+i*.45f,.45f,.45f,.5f,0xe6c08a);
-    }else if(routine_kind==10&&realm==0){
+    }else if(routine_kind==10&&(realm==0||realm==3||realm==7)){
         // The rod reaches a real neighboring water tile, never a fake pond.
         float dx=0,dy=0;int tx=floor_div((int)floorf(x),TILE),ty=floor_div((int)floorf(y),TILE);
-        if(tile_at(tx-1,ty)==WATER)dx=-1;else if(tile_at(tx+1,ty)==WATER)dx=1;else if(tile_at(tx,ty-1)==WATER)dy=-1;else if(tile_at(tx,ty+1)==WATER)dy=1;
+        if(fish_water3(tx-1,ty))dx=-1;else if(fish_water3(tx+1,ty))dx=1;else if(fish_water3(tx,ty-1))dy=-1;else if(fish_water3(tx,ty+1))dy=1;
         if(dx!=0||dy!=0){
             float wx=x+dx*15,wy=y+dy*15,bob=sinf(frame_tick*.055f)*.40f;
             box3(x-dx*2,y-dy*2,0,4.8f,4.8f,1.2f,p->bridge_hi);
@@ -490,10 +499,9 @@ static void routine3(float x,float y){
             float tipx=wx-dx*2,tipy=wy-dy*2;
             for(int i=0;i<18;i++){float q=i/17.f;box3(rx+(tipx-rx)*q,ry+(tipy-ry)*q,7+q*15,.53f,.53f,.85f,0xd9bb8f);}
             for(int i=0;i<25;i++){float q=i/24.f;box3(tipx+(wx-tipx)*q,tipy+(wy-tipy)*q,22-q*24,.21f,.21f,1.05f,0xd9d8ca);}
-            float waterz=realm==4?-.10f:-2.35f;box3(wx,wy,waterz+bob,1.9f,1.9f,1.15f,0xe9814c);
+            float waterz=-2.35f;box3(wx,wy,waterz+bob,1.9f,1.9f,1.15f,0xe9814c);
             float rr=1+(frame_tick%100)/100.f*3;plane3(wx-rr/2,wy-rr/2,waterz-.02f,rr,.26f,p->water_hi);
             plane3(wx-rr/2,wy+rr/2,waterz-.02f,rr,.26f,p->water_hi);
-            if(realm==4)plane3(wx-2,wy-2,-.07f,4,4,p->water);
         }
     }else if(routine_kind==11){
         // A miniature board game during actual nearby resident contact. The
@@ -520,7 +528,7 @@ static void routine3(float x,float y){
             box3(sx+fx*2,sy+fy*2,8,7.5f,6.5f,.8f,realm==4?0xe1e9e9:p->bridge_hi);
         }
         float bx=x+lx*11+fx*5,by=y+ly*11+fy*5;
-        bool fire=routine_kind==8&&realm==0&&ground_moisture<50;
+        bool fire=routine_kind==8&&(realm==0||realm==4||realm==6)&&ground_moisture<50;
         if(fire){Vec3 at=camp_position(x,y);campfire3(at.x,at.y);}
         else {box3(bx,by,0,5.8f,5.8f,1.5f,p->rock_dark);box3(bx,by,1.5f,2.6f,2.6f,2.5f,0xe9ce87);box3(bx,by,4,2.9f,2.9f,.45f,p->rock_hi);}
     }
