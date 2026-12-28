@@ -15,6 +15,10 @@ A peaceful native voxel world to explore or simply watch. An expressive orange g
 
 ![Actual Frostline gameplay](assets/gameplay.jpg)
 
+## Download
+
+The [GitHub releases](https://github.com/mohammadhprp/emberwild/releases) page contains macOS Apple Silicon disk images and SHA-256 checksums. The current build targets macOS 15 or newer and is tested on macOS 27.3. It is ad-hoc signed, not Developer ID signed or notarized, so macOS can block first launch under Gatekeeper. Never disable system security to run a download.
+
 ## Project structure
 
 - `src/engine/` — Blood game loop, physics, world, autonomous director and ecology.
