@@ -2,7 +2,7 @@
 
 ## Setup
 
-Install a compatible Blood 0.0.23-pre-alpha compiler, SDL3 3.4.22 through Homebrew and Xcode command-line tools on Apple Silicon macOS. Set `BLOOD_BIN` or put `blood` on PATH. The source does not bundle a compiler, SDK or local user data.
+Install a compatible Blood 0.0.23-pre-alpha compiler, SDL3 3.4.22 through Homebrew and Xcode command-line tools on Apple Silicon macOS. Set `BLOOD_BIN` or put `blood` on PATH. The source does not bundle a compiler, SDK or local user data. Python 3 and the system afconvert command reconstruct the original PCM from checked-in lossless FLAC parts; all hashes must match. Do not commit the generated WAV cache.
 
 Run `sh scripts/build.sh`, `sh scripts/bundle.sh`, `sh scripts/smoke.sh` and `sh scripts/trajectory.sh`. Build checks include lint, guarded and seeded Blood tests, native depth/input/resize/fullscreen, synthetic persistence and dummy audio. Bundle assembly refuses to overwrite an existing artifact. Use only ephemeral synthetic profiles and avoid playing audio through physical speakers in tests.
 

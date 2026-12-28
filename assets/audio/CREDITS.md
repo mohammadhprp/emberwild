@@ -18,3 +18,5 @@ Existing locally stored audio only; no audio generation or streaming at runtime.
 
 SOURCES.json preserves exact public download URLs, original and converted SHA-256 hashes and duration. Freesound files are the publicly exposed CC0 playback previews (not the account-gated lossless originals). Music files are the existing recorded tracks explicitly described as CC0 on official release pages. No protective restrictions or sign-in were bypassed.
 The Far Side sound is breathing inside a fictional spacesuit, not sound traveling in vacuum.
+
+The repository stores the same audio as independently valid lossless FLAC segments. PACKED.json lists segment hashes and frame counts; scripts/prepare-audio.py reconstructs the exact original WAV files with macOS afconvert and verifies SOURCES.json SHA-256 without contacting any external service. No recorded audio is altered or synthesized by this step.

@@ -1,6 +1,7 @@
 #!/bin/sh
 set -eu
 cd "$(dirname "$0")/.."
+python3 scripts/prepare-audio.py
 test -x build/emberwild
 SDL=/opt/homebrew/opt/sdl3/lib/libSDL3.0.dylib
 test -f "$SDL"
@@ -17,7 +18,8 @@ install_name_tool -change "$SDL" @executable_path/../Frameworks/libSDL3.0.dylib 
 sh scripts/icon.sh
 cp build/Emberwild.icns "$app/Contents/Resources/Emberwild.icns"
 if test -d assets/audio; then
-  cp -R assets/audio "$app/Contents/Resources/audio"
+  mkdir "$app/Contents/Resources/audio"
+  cp assets/audio/*.wav assets/audio/CREDITS.md assets/audio/SOURCES.json "$app/Contents/Resources/audio/"
 fi
 cp /opt/homebrew/opt/sdl3/LICENSE.txt "$app/Contents/Resources/SDL3-LICENSE.txt"
 cat > "$app/Contents/Info.plist" <<'PLIST'

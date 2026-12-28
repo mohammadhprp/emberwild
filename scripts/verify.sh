@@ -1,6 +1,7 @@
 #!/bin/sh
 set -eu
 cd "$(dirname "$0")/.."
+python3 scripts/prepare-audio.py
 BLOOD_BIN="${BLOOD_BIN:-$(command -v blood || true)}"
 export BLOOD_BIN
 test -x "$BLOOD_BIN" || { echo "Set BLOOD_BIN to Blood 0.0.23." >&2; exit 1; }

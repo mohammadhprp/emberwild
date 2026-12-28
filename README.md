@@ -17,7 +17,7 @@ A peaceful native voxel world to explore or simply watch. An expressive orange g
 
 ## Build locally
 
-Apple Silicon macOS, Blood 0.0.23-pre-alpha, SDL3 3.4.22 and Xcode command-line tools. Install SDL3 through Homebrew; make the compatible Blood compiler available on PATH or set `BLOOD_BIN` to its executable.
+Apple Silicon macOS, Blood 0.0.23-pre-alpha, SDL3 3.4.22 and Xcode command-line tools. Install SDL3 through Homebrew; install Python 3, then make the compatible Blood compiler available on PATH or set `BLOOD_BIN` to its executable.
 
 ```sh
 sh scripts/build.sh
@@ -28,7 +28,7 @@ open 'dist/Emberwild 3D.app'
 
 WASD/arrows move, Space toggles auto, E/Tab changes realm, F interacts, Q/R rotates, scroll zooms, C toggles accessories. The complete controls are in the field guide.
 
-The simulation is Blood at 120 fixed steps per second; SDL3 presents a real CPU-rasterized 3D scene via Metal. [Engine and verification](docs/ENGINE.md) · [Contributing](CONTRIBUTING.md) · [Changelog](CHANGELOG.md)
+Local audio is distributed as lossless FLAC segments and automatically restored to the exact original PCM by the native macOS decoder during build (no network). The simulation is Blood at 120 fixed steps per second; SDL3 presents a real CPU-rasterized 3D scene via Metal. [Engine and verification](docs/ENGINE.md) · [Contributing](CONTRIBUTING.md) · [Changelog](CHANGELOG.md)
 
 ## License
 

@@ -1,0 +1,220 @@
+{
+  "format": "FLAC lossless / stereo signed 16-bit 32 kHz",
+  "assets": [
+    {
+      "file": "amber-dunes.wav",
+      "frames": 960000,
+      "sha256": "0f046f97143ed33789809917f8cb5c3e284b6441771ae14fc75a34ab903dc4f9",
+      "parts": [
+        {
+          "file": "amber-dunes-01.flac",
+          "sha256": "6600e6d30e4b1d0aad4fd923f43c6dcd708ad735beb436b116b2a595be806d06",
+          "frames": 960000,
+          "bytes": 1760768
+        }
+      ]
+    },
+    {
+      "file": "cloud-archipelago.wav",
+      "frames": 960000,
+      "sha256": "d7b0dd0461a8321b4247d3b084b5a00e4f3eee5528da16c105782049977ed831",
+      "parts": [
+        {
+          "file": "cloud-archipelago-01.flac",
+          "sha256": "8fc6d3c14b7b735252c4c8188dd38ef78333a975ade036db130eec0055c27981",
+          "frames": 480000,
+          "bytes": 1010471
+        },
+        {
+          "file": "cloud-archipelago-02.flac",
+          "sha256": "074e5750c133a2a25f100528671e3d868209c0fa092adfbdcc222723b4b91381",
+          "frames": 480000,
+          "bytes": 1005031
+        }
+      ]
+    },
+    {
+      "file": "deep-reef.wav",
+      "frames": 960000,
+      "sha256": "546a87ba73addd25a903b1a4edd988304ca2935f41f7052143f7ab3c0da454cf",
+      "parts": [
+        {
+          "file": "deep-reef-01.flac",
+          "sha256": "353a936a76589092e795ba50408803da970f05d88393309054c8a4bf642d1173",
+          "frames": 960000,
+          "bytes": 742426
+        }
+      ]
+    },
+    {
+      "file": "discovery.wav",
+      "frames": 192000,
+      "sha256": "d8b218047bdd1a214ce23dc3c6c2c5daa6c9052ac0912dcd20507d6bad797ca0",
+      "parts": [
+        {
+          "file": "discovery-01.flac",
+          "sha256": "ced9cfe1fd6f0ac25eb46d765fb8364f2989ba4aec32d10fda2bf159d7a38c19",
+          "frames": 192000,
+          "bytes": 325542
+        }
+      ]
+    },
+    {
+      "file": "far-side.wav",
+      "frames": 436090,
+      "sha256": "78b3d9ecbce225f2031861ead7c9b8229f040d47c59668c41d6d3ab3e5025efa",
+      "parts": [
+        {
+          "file": "far-side-01.flac",
+          "sha256": "f008f5754b3f015a7e171c20aaf3393d7c8546c285e2198604445d60b8796d43",
+          "frames": 436090,
+          "bytes": 580035
+        }
+      ]
+    },
+    {
+      "file": "frostline.wav",
+      "frames": 434560,
+      "sha256": "432543c2bae67e9f20c8503f866e70d42801dd15d27059ed9d7f990f0a8b0dd9",
+      "parts": [
+        {
+          "file": "frostline-01.flac",
+          "sha256": "66c0d2fc0c1b2852fec623d07374500b5931b3ef690ee5261c381e0e38e19705",
+          "frames": 434560,
+          "bytes": 1035407
+        }
+      ]
+    },
+    {
+      "file": "greenwood.wav",
+      "frames": 731200,
+      "sha256": "38675252f250ea1378b612497f0b961cdf8d8d41457161bf4f462344dab543b4",
+      "parts": [
+        {
+          "file": "greenwood-01.flac",
+          "sha256": "7b84eb6d6edb761435e779f7745a1d00b21f98b467b59f32ec3294037064d0c1",
+          "frames": 731200,
+          "bytes": 1679041
+        }
+      ]
+    },
+    {
+      "file": "hollow-glow.wav",
+      "frames": 960000,
+      "sha256": "b15d894044f6d9e3eecd280b1609c5a982be44d67574f762e7ce8c0b532e2e2f",
+      "parts": [
+        {
+          "file": "hollow-glow-01.flac",
+          "sha256": "29e879b702303eb13e700121714298241b4fa3bf376bf83310d18b7822adfd97",
+          "frames": 480000,
+          "bytes": 1206865
+        },
+        {
+          "file": "hollow-glow-02.flac",
+          "sha256": "da2bd741169cc91d9d13188cc5e8d0ad66ae5cc8c5053fd31f17853647f697a5",
+          "frames": 480000,
+          "bytes": 1203365
+        }
+      ]
+    },
+    {
+      "file": "radio-1.wav",
+      "frames": 4800000,
+      "sha256": "210589d72fbc4cd1f90a862a1848a8f029747c1398025cadba66492728b3a6c0",
+      "parts": [
+        {
+          "file": "radio-1-01.flac",
+          "sha256": "739e1e83b2649f11bb705bbb5f3aa9d52b440d580ed60776373efb8f215cfb9b",
+          "frames": 600000,
+          "bytes": 994323
+        },
+        {
+          "file": "radio-1-02.flac",
+          "sha256": "fc8784508f17cb62fee4ba955edb561d311623644097ef3b95881397d0c66d96",
+          "frames": 600000,
+          "bytes": 1030540
+        },
+        {
+          "file": "radio-1-03.flac",
+          "sha256": "77cb88f3035b7a81f19874bc26fa3baaedfaca54e46bc924e3b5d9de2fa764d8",
+          "frames": 600000,
+          "bytes": 1048897
+        },
+        {
+          "file": "radio-1-04.flac",
+          "sha256": "43e968ad1d17c4588db075f7e5b67b0d4b5fdb4c80cd841aed1f9af5f1dbb86a",
+          "frames": 600000,
+          "bytes": 905075
+        },
+        {
+          "file": "radio-1-05.flac",
+          "sha256": "4bfb3a8e0f36fe35ac0aaef5b58544c654910b66c38707b11384f6942f79b405",
+          "frames": 600000,
+          "bytes": 972913
+        },
+        {
+          "file": "radio-1-06.flac",
+          "sha256": "b6e7644085aaace7654598ec3cf4f629519fdcca2b5984cd0d56474e6d46207a",
+          "frames": 600000,
+          "bytes": 994023
+        },
+        {
+          "file": "radio-1-07.flac",
+          "sha256": "b7afd687f3825a741148552d46c18451590e7495164ece52e016f7a51d549576",
+          "frames": 600000,
+          "bytes": 907681
+        },
+        {
+          "file": "radio-1-08.flac",
+          "sha256": "b45bfd84e4da92d7dbfcdaf7c9087e7c0331915be4406a01444d44d5e9b72fbf",
+          "frames": 600000,
+          "bytes": 1088973
+        }
+      ]
+    },
+    {
+      "file": "radio-2.wav",
+      "frames": 4384000,
+      "sha256": "e8fa6136b5d6a4f3ffd9a510654fb6a229cd8f5bfd9be06d092af4c19f11b285",
+      "parts": [
+        {
+          "file": "radio-2-01.flac",
+          "sha256": "2ed23debf20a1ba210256f089227be9285b558e3eac51b95a52078b9a0f96fe7",
+          "frames": 1096000,
+          "bytes": 1241195
+        },
+        {
+          "file": "radio-2-02.flac",
+          "sha256": "c2345a5dea12b3fe3e65adb051e8d485490829a0a96401f67cc4ca5304cbfcaa",
+          "frames": 1096000,
+          "bytes": 1280618
+        },
+        {
+          "file": "radio-2-03.flac",
+          "sha256": "2c6f574ffa61454858da1b9d54b4f6d88c8d2296912cfaae8ef26f423960b2e7",
+          "frames": 1096000,
+          "bytes": 1638036
+        },
+        {
+          "file": "radio-2-04.flac",
+          "sha256": "b968b41f865adebf1e1cc5fb82b3aa13ef5022b3ffb3660b0d60aa3aa8f40130",
+          "frames": 1096000,
+          "bytes": 975094
+        }
+      ]
+    },
+    {
+      "file": "rustworks.wav",
+      "frames": 960000,
+      "sha256": "052b50d9644b0cb01d16da3bc2adef576cdcdd4cbe5330485cb2bf725a55db93",
+      "parts": [
+        {
+          "file": "rustworks-01.flac",
+          "sha256": "7a5a90f6a60eeb0e873c753c528a47f74e47ec2598060645e4adb1932ddfbd7f",
+          "frames": 960000,
+          "bytes": 1548143
+        }
+      ]
+    }
+  ]
+}

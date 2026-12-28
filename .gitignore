@@ -11,3 +11,4 @@ target/
 *.zip
 *.log
 progress.v1*
+assets/audio/*.wav
