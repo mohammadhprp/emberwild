@@ -1,0 +1,20 @@
+# Emberwild local audio sources
+
+Existing locally stored audio only; no audio generation or streaming at runtime. All included sources were individually verified CC0 1.0 public-domain dedication on the creator/sound or official artist distribution page. Converted to 32kHz stereo PCM for native SDL playback. Audio credits retained voluntarily.
+
+| Local asset | Source title / creator | Public source and license | Edit |
+|---|---|---|---|
+| amber-dunes.wav | Looping Gentle Wind Ambience on an Open Desert Plain.wav — dhallcomposer | [Creator/source page](https://freesound.org/people/dhallcomposer/sounds/697217/) · [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | Short excerpt (max 30s), edited loop seam, converted and leveled |
+| cloud-archipelago.wav | Wakheena Trail — ghosttropic | [Creator/source page](https://freesound.org/people/ghosttropic/sounds/717158/) · [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | Short excerpt (max 30s), edited loop seam, converted and leveled |
+| deep-reef.wav | Underwater Ambience.wav — Tim_Verberne | [Creator/source page](https://freesound.org/people/Tim_Verberne/sounds/482167/) · [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | Short excerpt (max 30s), edited loop seam, converted and leveled |
+| discovery.wav | ambientBell.wav — Divinux | [Creator/source page](https://freesound.org/people/Divinux/sounds/198416/) · [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | Short discovery recording with gentle edge fades, converted and leveled |
+| far-side.wav | Masked_Breathing_Loop — Mediasaur | [Creator/source page](https://freesound.org/people/Mediasaur/sounds/788056/) · [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | Short excerpt (max 30s), edited loop seam, converted and leveled |
+| frostline.wav | Fresh and light snowfall — florianreichelt | [Creator/source page](https://freesound.org/people/florianreichelt/sounds/455929/) · [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | Short excerpt (max 30s), edited loop seam, converted and leveled |
+| greenwood.wav | Quiet Forest Ambience from Underneath Overhang — Yoyodaman234 | [Creator/source page](https://freesound.org/people/Yoyodaman234/sounds/348830/) · [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | Short excerpt (max 30s), edited loop seam, converted and leveled |
+| hollow-glow.wav | Many drops of water in a big cave — nomadas | [Creator/source page](https://freesound.org/people/nomadas/sounds/609161/) · [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | Short excerpt (max 30s), edited loop seam, converted and leveled |
+| radio-1.wav | Softly — Loyalty Freak Music | [Creator/source page](https://freemusicarchive.org/music/Loyalty_Freak_Music/MELODIES_WITH_A_BEAT/Loyalty_Freak_Music_-_MELODIES_WITH_A_BEAT_-_06_Softly/) · [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | Full track or first 150s excerpt, gentle edge fades, converted and leveled |
+| radio-2.wav | Untitled — Loyalty Freak Music | [Creator/source page](https://freemusicarchive.org/music/Loyalty_Freak_Music/MELODIES_WITH_A_BEAT/Loyalty_Freak_Music_-_MELODIES_WITH_A_BEAT_-_12_Untitled/) · [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | Full track or first 150s excerpt, gentle edge fades, converted and leveled |
+| rustworks.wav | Ambience: Machine Hum (Stereo) — Sheyvan | [Creator/source page](https://freesound.org/people/Sheyvan/sounds/519001/) · [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | Short excerpt (max 30s), edited loop seam, converted and leveled |
+
+SOURCES.json preserves exact public download URLs, original and converted SHA-256 hashes and duration. Freesound files are the publicly exposed CC0 playback previews (not the account-gated lossless originals). Music files are the existing recorded tracks explicitly described as CC0 on official release pages. No protective restrictions or sign-in were bypassed.
+The Far Side sound is breathing inside a fictional spacesuit, not sound traveling in vacuum.

@@ -1,0 +1,26 @@
+namespace emberwild
+
+@derive(Copy, Eq) pub struct Point { x: i64 = 0, y: i64 = 0 }
+fn center(v: i64) -> i64 { v*TILE + TILE/2 }
+fn goal(index: i64) -> Point {
+    if index % 6 == 0 { Point {x:9,y:6} }
+    else if index % 6 == 1 {Point {x:21,y:18}}
+    else if index % 6 == 2 {Point {x:45,y:18}}
+    else if index % 6 == 3 {Point {x:57,y:42}}
+    else if index % 6 == 4 {Point {x:45,y:54}}
+    else {Point {x:9,y:42}}
+}
+// Seeded landmark offsets keep each site on its own connected horizontal
+// avenue; paired sites remain separated and clearings follow the actual POI.
+fn goal_at(seed:i64,index:i64)->Point {
+    let g=goal(index)
+    let offset=hash(seed+realm_of(seed)*41,index,87)%7-3
+    Point{x:clamp(g.x+offset,4,SIZE-5),y:g.y}
+}
+fn axis(delta: i64) -> i64 { if delta > 100 {1} else if delta < -100 {-1} else {0} }
+fn steering(p:Player,at:Point)->Point {
+    Point{x:axis(center(at.x)-p.x-p.vx*4),y:axis(center(at.y)-p.y-p.vy*4)}
+}
+fn arrived(p:Player,at:Point)->bool {
+    abs(center(at.x)-p.x)<330 && abs(center(at.y)-p.y)<330
+}

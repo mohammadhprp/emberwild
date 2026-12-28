@@ -1,0 +1,174 @@
+namespace emberwild
+
+test "signed coordinate sectors roundtrip and cache reuses overlap" {
+    assert floor_div(-1,SIZE)==-1 && local_coord(-1,SIZE)==71
+    assert floor_div(-SIZE,SIZE)==-1 && local_coord(-SIZE,SIZE)==0
+    let first=stream(blank_terrain(47),47,0,0)
+    assert first.generated==WINDOW*WINDOW
+    let next=stream(first,47,-1,0)
+    assert next.generated==SIZE*WINDOW
+    assert next.tiles.len()==first.tiles.len()
+    for row in 0..216 {
+        let y=row.to_i64()-72
+        for col in 0..72 {let x=col.to_i64()-72;assert terrain_tile(first,x,y)==terrain_tile(next,x,y)}
+    }
+    let a=Player{x:-1,y:-SECTOR_SPAN-1}
+    let c=sector_of(a)
+    assert c.x==-1&&c.y==-2
+    assert global_player(local_player(a,c.x,c.y),c.x,c.y)==a
+}
+test "every realm has shared-edge gates and 128 actual continuous crossings" {
+    let crossings:i64=0
+    for realm in 0..REALMS {
+        let seed=47+realm*100000
+        for loc in 0..4 {
+            let sx=loc.to_i64()-2
+            let sy=1-loc.to_i64()
+            let t=stream(blank_terrain(seed),seed,sx,sy)
+            for direction in 0..4 {
+                let dir=direction.to_i64()
+                let end=frontier_point(seed,sx,sy,dir)
+                let adj=adjacent_sector(sx,sy,dir)
+                let back=frontier_point(seed,adj.x,adj.y,if dir==0 {1}else if dir==1 {0}else if dir==2 {3}else {2})
+                assert abs(back.x-end.x)+abs(back.y-end.y)==1
+                assert passable(global_tile(seed,end.x,end.y))
+                assert passable(global_tile(seed,back.x,back.y))
+                let p=Player{x:center(back.x),y:center(back.y)}
+                let elapsed:i64=0
+                while !arrived(p,end) {
+                    let steer=steering(p,end)
+                    let q=advance_world(t,p,steer.x,steer.y)
+                    assert abs(q.x-p.x)+abs(q.y-p.y)<1000
+                    p=q;elapsed+=1
+                    assert elapsed<240 && world_fits(t,p.x,p.y)
+                }
+                assert sector_of(p)==adj
+                crossings+=1
+            }
+        }
+    }
+    assert crossings==128
+}
+test "local trails join neighbor sites through real global BFS" (seed:u64) {
+    let realm=(seed%8).to_i64()
+    let world=realm*100000+(seed%100000).to_i64()
+    let sx=(seed%5).to_i64()-2;let sy=((seed/5)%5).to_i64()-2
+    let t=stream(blank_terrain(world),world,sx,sy)
+    let g=sector_goal(world,sx,sy,0)
+    let edge=frontier_point(world,sx,sy,(seed%4).to_i64())
+    let path=world_route(t,g,edge)
+    assert path.len()>0
+    for p in path.view_of() {assert passable(terrain_tile(t,p.x,p.y))}
+    let adj=adjacent_sector(sx,sy,(seed%4).to_i64())
+    let next=stream(t,world,adj.x,adj.y)
+    assert next.generated==SIZE*WINDOW
+    let dest=sector_goal(world,adj.x,adj.y,3)
+    assert world_route(next,edge,dest).len()>0
+}
+test "seeded sectors differ but exact repeat and all actual landmarks exist" {
+    let diff:i64=0
+    for i in 0..6 {
+        let a=sector_goal(47,0,0,i.to_i64())
+        let b=sector_goal(47,1,0,i.to_i64())
+        assert a==sector_goal(47,0,0,i.to_i64())
+        if a.x!=b.x-SIZE {diff+=1}
+        assert global_tile(47,a.x,a.y+2)==LANDMARK
+        assert global_tile(47,b.x,b.y+2)==LANDMARK
+    }
+    assert diff>0
+}
+test "toy interaction is spatial and independent of discoveries" {
+    let sector=Point{x:0,y:0}
+    let t=new_toy(47,sector)
+    let p=Player{x:t.x,y:t.y}
+    assert toy_toggle(t,p).active==960
+    assert toy_toggle(toy_toggle(t,p),p).active==0
+    assert toy_toggle(t,Player{x:t.x+TILE*3,y:t.y}).active==0
+}
+test "neighbor wildlife positions persist through cache shifts" {
+    let h=habitats(blank_habitats(47),47,0,0)
+    let old=h.animals[4*12]
+    let moved=Player{x:old.x+5,y:old.y,vx:old.vx,vy:old.vy}
+    h.animals[4*12]=moved
+    let next=habitats(h,47,1,0)
+    assert next.animals[3*12]==moved
+    assert next.residents.len()==18 && next.animals.len()==108
+}
+
+test "all realms apply safe toy motion and ecological weather variation" {
+    for r in 0..REALMS {
+        let world=47+r*100000
+        let sector=Point{x:0,y:0}
+        let t=stream(blank_terrain(world),world,0,0)
+        let toy=new_toy(world,sector)
+        let p=Player{x:toy.x,y:toy.y}
+        let active=toy_toggle(toy,p)
+        for i in 0..240 {
+            p=toy_motion(t,active,p,1,0)
+            active=toy_step(world,active,p)
+            assert world_fits(t,p.x,p.y)&&abs(p.vx)<=310
+        }
+        assert active.active==720
+        assert weather_strength(0)==0&&weather_strength(4000)==100
+        assert growth(world,0)>=30&&growth(world,2400)<=100
+    }
+}
+
+test "wildlife actually eats finite forage and plants recover" {
+    let world:i64=47
+    let h=habitats(blank_habitats(world),world,0,0)
+    let k:u64=48
+    let food=h.foods[k]
+    h.animals[k]=Player{x:center(food.x),y:center(food.y)}
+    h.hunger[k]=950;h.forage[k]=900
+    let tick:i64=0
+    while weather(world,tick)==2 {tick+=10800}
+    let local=Player{x:center(65),y:center(65)}
+    for i in 0..60 {let _=habitat_step(mut h,tick+i.to_i64(),local)}
+    assert h.hunger[k]<950 && h.forage[k]<900
+    let low=h.forage[k]
+    h.hunger[k]=0;h.states[k]=0
+    for i in 0..90 {let _=habitat_step(mut h,tick+120+i.to_i64(),local)}
+    assert h.forage[k]>low
+    let next=habitats(h,world,1,0)
+    assert next.forage[36]==h.forage[k] && next.hunger[36]==h.hunger[k]
+}
+
+
+test "routine cycle follows day and weather without losing travel" {
+    for r in 0..REALMS {
+        let world=47+r*100000
+        let sector=Point{x:0,y:0}
+        let t=stream(blank_terrain(world),world,0,0)
+        for phase in 0..4 {
+            let tick=phase.to_i64()*10800
+            let a=daily_routine(world,tick)
+            assert a>=4&&a<=7&&activity_pause(a)>=720
+            let target=curiosity_target(world,sector,a,0,0)
+            assert world_fits(t,center(target.x),center(target.y))
+            assert world_route(t,Point{x:6,y:6},target).len()>0
+        }
+        assert moisture(world,0)==0
+        if r==1||r==2||r==3||r==6 {assert moisture(world,9000)==0}
+    }
+}
+
+test "tending replenishes a real patch without exceeding habitat capacity" {
+    let h=habitats(blank_habitats(47),47,0,0)
+    for i in 48..60 {h.forage[i]=100}
+    let target=tending_target(h,Player{})
+    let p=Player{x:center(target.x),y:center(target.y)}
+    let got=tend_nearby(mut h,p)
+    assert got>=18
+    for i in 0..200 {let ignored=tend_nearby(mut h,p);assert ignored>=0}
+    for k in 48..60 {assert h.forage[k]>=100&&h.forage[k]<=1000}
+}
+
+test "rain accumulates and persists into a dry interval without marine puddles" {
+    assert weather(12,0)==1&&weather(12,10800)!=1
+    assert moisture(12,0)==0&&moisture(12,2400)>50
+    assert moisture(12,10800)==100&&moisture(12,16000)<50&&moisture(12,18000)==0
+    assert daily_routine(12,5000)==7
+    assert daily_routine(2,13000)==5&&daily_routine(2,33000)==6
+    assert moisture(100012,5000)==0&&moisture(200012,5000)==0
+}

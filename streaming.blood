@@ -1,0 +1,176 @@
+namespace emberwild
+
+// Fixed-size resident window: current sector, all eight neighbors.
+// Positions are signed global fixed-point; a conservative technical limit
+// prevents overflow at the C ABI despite billions of traversable tiles.
+pub const SECTOR_LIMIT:i64=5000
+pub const WINDOW:i64=216
+pub const SECTOR_SPAN:i64=SIZE*TILE
+
+fn floor_div(v:i64,d:i64)->i64 {
+    if v<0 && v%d!=0 {v/d-1} else {v/d}
+}
+fn local_coord(v:i64,d:i64)->i64 {v-floor_div(v,d)*d}
+fn in_world(sx:i64,sy:i64)->bool {abs(sx)<=SECTOR_LIMIT && abs(sy)<=SECTOR_LIMIT}
+fn sector_of(p:Player)->Point {Point{x:floor_div(p.x,SECTOR_SPAN),y:floor_div(p.y,SECTOR_SPAN)}}
+fn sector_seed(world:i64,sx:i64,sy:i64)->i64 {
+    if sx==0 && sy==0 {return world}
+    let value=hash(world+realm_of(world)*281,sx+SECTOR_LIMIT,sy+SECTOR_LIMIT)
+    abs(value)%100000+realm_of(world)*100000
+}
+fn sector_goal(world:i64,sx:i64,sy:i64,index:i64)->Point {
+    let g=goal_at(sector_seed(world,sx,sy),index)
+    Point{x:sx*SIZE+g.x,y:sy*SIZE+g.y}
+}
+fn local_player(p:Player,sx:i64,sy:i64)->Player {
+    Player{x:p.x-sx*SECTOR_SPAN,y:p.y-sy*SECTOR_SPAN,vx:p.vx,vy:p.vy}
+}
+fn global_player(p:Player,sx:i64,sy:i64)->Player {
+    Player{x:p.x+sx*SECTOR_SPAN,y:p.y+sy*SECTOR_SPAN,vx:p.vx,vy:p.vy}
+}
+fn atlas_sector(world:i64,sx:i64,sy:i64)->bool {
+    (sx!=0 || sy!=0) && hash(world+73,sx+SECTOR_LIMIT,sy+SECTOR_LIMIT)%4==0
+}
+// Shared-edge key: the east edge of (sx,sy) and west edge of (sx+1,sy)
+// always use exactly the same boundary coordinate. Likewise north/south.
+fn east_gate(world:i64,edge_x:i64,sy:i64)->i64 {
+    6+(hash(world+417,edge_x+SECTOR_LIMIT,sy+SECTOR_LIMIT)%6)*12
+}
+fn south_gate(world:i64,sx:i64,edge_y:i64)->i64 {
+    12+(hash(world+719,sx+SECTOR_LIMIT,edge_y+SECTOR_LIMIT)%5)*12
+}
+fn frontier_point(world:i64,sx:i64,sy:i64,dir:i64)->Point {
+    if dir==0 {Point{x:(sx+1)*SIZE,y:sy*SIZE+east_gate(world,sx+1,sy)}}
+    else if dir==1 {Point{x:sx*SIZE-1,y:sy*SIZE+east_gate(world,sx,sy)}}
+    else if dir==2 {Point{x:sx*SIZE+south_gate(world,sx,sy+1),y:(sy+1)*SIZE}}
+    else {Point{x:sx*SIZE+south_gate(world,sx,sy),y:sy*SIZE-1}}
+}
+fn adjacent_sector(sx:i64,sy:i64,dir:i64)->Point {
+    Point{x:sx+(if dir==0 {1}else if dir==1 {-1}else {0}),y:sy+(if dir==2 {1}else if dir==3 {-1}else {0})}
+}
+fn global_ground(world:i64,gx:i64,gy:i64)->i64 {
+    // Border terrain uses global coherent clusters instead of resetting at the
+    // sector edge. Sky islands retain a narrow void between sectors.
+    let realm=realm_of(world)
+    if realm==6 {return WATER}
+    let coarse=hash(world+193,floor_div(gx,5)+SECTOR_LIMIT*SIZE,floor_div(gy,5)+SECTOR_LIMIT*SIZE)%100
+    let fine=hash(world+709,gx+SECTOR_LIMIT*SIZE,gy+SECTOR_LIMIT*SIZE)%100
+    let density:i64=if realm==0 {45}else if realm==1 {34}else if realm==2 {14}else if realm==3 {20}
+        else if realm==4 {29}else if realm==5 {60}else {35}
+    if coarse<density && fine<60 {TREE}
+    else if coarse>=density && coarse<density+12 && fine<30 {ROCK}
+    else {GROUND}
+}
+fn global_tile(world:i64,gx:i64,gy:i64)->i64 {
+    let sx=floor_div(gx,SIZE);let sy=floor_div(gy,SIZE)
+    if !in_world(sx,sy) {return TREE}
+    let x=local_coord(gx,SIZE);let y=local_coord(gy,SIZE)
+    let seed=sector_seed(world,sx,sy)
+    let path_x=(x<=3 && y==east_gate(world,sx,sy)) || (x>=SIZE-4 && y==east_gate(world,sx+1,sy))
+    let path_y=(y<=6 && x==south_gate(world,sx,sy)) || (y>=66 && x==south_gate(world,sx,sy+1))
+    if path_x || path_y {
+        return if realm_of(world)==6 || barrier(seed,x,y) {BRIDGE} else {ROAD}
+    }
+    // Preserve soft, globally continuous border terrain. Non-gate trails
+    // terminate in their local habitat rather than at an artificial wall.
+    if x<=2 || x>=SIZE-3 || y<=2 || y>=SIZE-3 {return global_ground(world,gx,gy)}
+    tile(seed,x,y)
+}
+fn passable(kind:i64)->bool {kind!=WATER && kind!=TREE && kind!=ROCK && kind!=LANDMARK}
+
+pub struct Terrain {
+    seed:i64
+    sx:i64
+    sy:i64
+    tiles:Vec<i64>
+    generated:i64
+}
+fn blank_terrain(seed:i64)->Terrain {Terrain{seed:seed,sx:0,sy:0,tiles:[],generated:0}}
+fn origin_x(t:Terrain)->i64 {(t.sx-1)*SIZE}
+fn origin_y(t:Terrain)->i64 {(t.sy-1)*SIZE}
+fn contains(t:Terrain,x:i64,y:i64)->bool {
+    t.tiles.len()==(WINDOW*WINDOW).to_u64() &&
+    x>=origin_x(t) && y>=origin_y(t) && x<origin_x(t)+WINDOW && y<origin_y(t)+WINDOW
+}
+fn terrain_tile(t:Terrain,gx:i64,gy:i64)->i64 {
+    if contains(t,gx,gy) {t.tiles[((gy-origin_y(t))*WINDOW+gx-origin_x(t)).to_u64()]}
+    else {global_tile(t.seed,gx,gy)}
+}
+fn stream(previous:Terrain,seed:i64,sx:i64,sy:i64)->Terrain {
+    let ox=(sx-1)*SIZE;let oy=(sy-1)*SIZE
+    let tiles:Vec<i64>=Vec.with_capacity((WINDOW*WINDOW).to_u64())
+    let generated:i64=0
+    for y in 0..WINDOW {
+        for x in 0..WINDOW {
+            let gx=ox+x;let gy=oy+y
+            if seed==previous.seed && contains(previous,gx,gy) {tiles.push(terrain_tile(previous,gx,gy))}
+            else {tiles.push(global_tile(seed,gx,gy));generated+=1}
+        }
+    }
+    Terrain{seed:seed,sx:sx,sy:sy,tiles:tiles,generated:generated}
+}
+fn world_fits(t:Terrain,x:i64,y:i64)->bool {
+    let r:i64=720
+    passable(terrain_tile(t,floor_div(x-r,TILE),floor_div(y-r,TILE))) &&
+    passable(terrain_tile(t,floor_div(x+r,TILE),floor_div(y-r,TILE))) &&
+    passable(terrain_tile(t,floor_div(x-r,TILE),floor_div(y+r,TILE))) &&
+    passable(terrain_tile(t,floor_div(x+r,TILE),floor_div(y+r,TILE)))
+}
+fn advance_world(t:Terrain,p:Player,dx:i64,dy:i64)->Player {
+    let k=terrain_tile(t,floor_div(p.x,TILE),floor_div(p.y,TILE))
+    let v=motion_velocity(t.seed,p,dx,dy,k)
+    let x=if world_fits(t,p.x+v.x,p.y) {p.x+v.x}else {p.x}
+    let y=if world_fits(t,x,p.y+v.y) {p.y+v.y}else {p.y}
+    Player{x:x,y:y,vx:if x==p.x {0}else {v.x},vy:if y==p.y {0}else {v.y}}
+}
+// Bounded BFS on the precomputed resident terrain. All goals are inside
+// the current or adjacent sector; every waypoint is actual passable terrain.
+fn world_route(t:Terrain,start:Point,dest:Point)->Vec<Point> {
+    if !contains(t,start.x,start.y)||!contains(t,dest.x,dest.y) {return []}
+    let ox=origin_x(t);let oy=origin_y(t)
+    if !passable(terrain_tile(t,start.x,start.y)) || !passable(terrain_tile(t,dest.x,dest.y)) {return []}
+    let first=(start.y-oy)*WINDOW+start.x-ox
+    let last=(dest.y-oy)*WINDOW+dest.x-ox
+    let parent:Vec<i64>=Vec.with_capacity((WINDOW*WINDOW).to_u64())
+    for i in 0..(WINDOW*WINDOW) {parent.push(-1)}
+    let work:Vec<i64>=Vec.with_capacity((WINDOW*WINDOW).to_u64())
+    work.push(first);parent[first.to_u64()]=first
+    let head:u64=0
+    while head<work.len() {
+        let node=work[head];head+=1
+        if node==last {break}
+        for d in 0..4 {
+            let x=node%WINDOW+(if d==0 {1}else if d==1 {-1}else {0})
+            let y=node/WINDOW+(if d==2 {1}else if d==3 {-1}else {0})
+            if x<0||y<0||x>=WINDOW||y>=WINDOW {continue}
+            let n=y*WINDOW+x
+            if parent[n.to_u64()]<0 && passable(t.tiles[n.to_u64()]) {parent[n.to_u64()]=node;work.push(n)}
+        }
+    }
+    let path:Vec<Point>=[]
+    if parent[last.to_u64()]<0 {return path}
+    let n=last
+    while n!=first {path.push(Point{x:ox+n%WINDOW,y:oy+n/WINDOW});n=parent[n.to_u64()]}
+    path.push(start)
+    path
+}
+fn frontier_direction(world:i64,sx:i64,sy:i64,visited:i64)->i64 {
+    let rotate=hash(world+329,sx+SECTOR_LIMIT,sy+SECTOR_LIMIT)%4
+    for i in 0..4 {
+        let d=(i.to_i64()+rotate)%4
+        let s=adjacent_sector(sx,sy,d)
+        if in_world(s.x,s.y)&&!known(visited,d) {return d}
+    }
+    // If surrounded by visited sectors, move outward (strictly increases
+    // Manhattan distance) instead of oscillating. Only at technical bounds
+    // may fallback choose a valid inward neighbor.
+    let d:i64=if abs(sx)>=abs(sy) && sx!=0 {if sx>0 {0}else {1}}
+       else if sy!=0 {if sy>0 {2}else {3}} else {rotate}
+    let out=adjacent_sector(sx,sy,d)
+    if in_world(out.x,out.y) {return d}
+    for i in 0..4 {
+        let s=adjacent_sector(sx,sy,i.to_i64())
+        if in_world(s.x,s.y) {return i.to_i64()}
+    }
+    0
+}

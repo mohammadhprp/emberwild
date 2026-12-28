@@ -1,0 +1,141 @@
+namespace emberwild
+
+// A bounded, deterministic autonomous director. All decisions are committed
+// routes; local memory is independent of persistent discovery/completion data.
+@derive(Copy, Eq) pub struct Choice { target:Point, activity:i64, site:i64, score:i64 }
+pub struct Director {
+    targets:Vec<Point>
+    stamps:Vec<i64>
+    rejected:Vec<i64>
+    positions:Vec<Point>
+    position_stamps:Vec<i64>
+    last:Vec<i64>
+    cursor:i64
+    position_cursor:i64
+    entered:i64
+    last_sample:i64
+    progress_at:i64
+    progress_index:i64
+    recovery:i64
+    arrivals:i64
+    failures:i64
+    replans:i64
+}
+fn director_new(tick:i64)->Director {
+    let targets:Vec<Point>=[];let stamps:Vec<i64>=[];let rejected:Vec<i64>=[]
+    let positions:Vec<Point>=[];let position_stamps:Vec<i64>=[]
+    let last:Vec<i64>=[]
+    for i in 0..24 {targets.push(Point{});stamps.push(-999999);rejected.push(0)}
+    for i in 0..64 {positions.push(Point{});position_stamps.push(-999999)}
+    for i in 0..8 {last.push(-999999)}
+    Director{targets:targets,stamps:stamps,rejected:rejected,positions:positions,position_stamps:position_stamps,last:last,cursor:0,position_cursor:0,entered:tick,last_sample:tick-120,progress_at:tick,progress_index:-1,recovery:0,arrivals:0,failures:0,replans:0}
+}
+fn point_distance(a:Point,b:Point)->i64 {abs(a.x-b.x)+abs(a.y-b.y)}
+fn director_sample(mut d:Director,p:Player,tick:i64) {
+    if tick-d.last_sample<120 {return}
+    let k=d.position_cursor.to_u64()
+    d.positions[k]=Point{x:floor_div(p.x,TILE),y:floor_div(p.y,TILE)}
+    d.position_stamps[k]=tick;d.position_cursor=(d.position_cursor+1)%64;d.last_sample=tick
+}
+fn director_sector(mut d:Director,tick:i64) {d.entered=tick}
+fn director_remember(mut d:Director,c:Choice,tick:i64,arrived_goal:bool) {
+    let k=d.cursor.to_u64();d.targets[k]=c.target;d.stamps[k]=tick;d.rejected[k]=if arrived_goal {0}else {1};d.cursor=(d.cursor+1)%24
+    if arrived_goal {d.last[c.activity.to_u64()]=tick;d.arrivals+=1}else {d.failures+=1}
+}
+fn director_commit(mut d:Director,index:i64,tick:i64){d.progress_index=index;d.progress_at=tick;d.recovery=0}
+fn director_stalled(mut d:Director,index:i64,tick:i64)->bool {
+    if index<d.progress_index {d.progress_index=index;d.progress_at=tick;return false}
+    // The next straight-run waypoint is at most five tiles away. Even the
+    // slowest realm can cover it in 180 ticks. A longer absence of progress
+    // is a real blockage, not an intentional rest.
+    tick-d.progress_at>420
+}
+fn director_score(d:Director,c:Choice,from:Point,tick:i64)->i64 {
+    let score=c.score-point_distance(c.target,from)/2
+    for k in 0..24 {
+        let age=tick-d.stamps[k]
+        if age<4800&&d.rejected[k]==1&&point_distance(c.target,d.targets[k])<=1 {return -999999}
+        if age<21600 && point_distance(c.target,d.targets[k])<=3 {score-=if age<4800 {220}else {65}}
+    }
+    let visits:i64=0
+    for k in 0..64 {
+        if tick-d.position_stamps[k]<7680&&point_distance(c.target,d.positions[k])<=2 {visits+=1}
+    }
+    score-=clamp(visits*8,0,96)
+    let elapsed=tick-d.last[c.activity.to_u64()]
+    if c.activity!=3&&elapsed<1800 {score-=140}
+    score
+}
+fn best_choice(t:Terrain,d:Director,old:Choice,c:Choice,from:Point,tick:i64)->Choice {
+    if !world_fits(t,center(c.target.x),center(c.target.y)) {return old}
+    let value=director_score(d,c,from,tick)
+    if value>old.score {Choice{target:c.target,activity:c.activity,site:c.site,score:value}}else {old}
+}
+fn director_choose(t:Terrain,d:Director,h:HabitatCache,toy:Toy,p:Player,sector:Point,tick:i64,neighbor_mask:i64)->Choice {
+    let world=h.seed;let from=Point{x:floor_div(p.x,TILE),y:floor_div(p.y,TILE)}
+    let best=Choice{target:from,activity:2,site:-1,score:-999999}
+    // A routine is motivated by daylight and weather, not an episode modulo.
+    let r=daily_routine(world,tick)
+    let routine_elapsed=tick-d.last[r.to_u64()]
+    let desired=if r==5 {tending_target(h,p)}else {curiosity_target(world,sector,r,0,0)}
+    if routine_elapsed>=7200 {
+        let urgent=if r==7 {240}else if routine_elapsed>18000 {195}else {140}
+        best=best_choice(t,d,best,Choice{target:desired,activity:r,site:-1,score:urgent},from,tick)
+    }
+    if toy.active<=0 {best=best_choice(t,d,best,Choice{target:Point{x:floor_div(toy.x,TILE),y:floor_div(toy.y,TILE)},activity:0,site:-1,score:108},from,tick)}
+    for i in 0..2 {
+        let resident=global_player(h.residents[8+i],sector.x,sector.y)
+        let c=Choice{target:Point{x:floor_div(resident.x,TILE),y:floor_div(resident.y,TILE)},activity:1,site:-1,score:104}
+        if point_distance(c.target,from)>2 {best=best_choice(t,d,best,c,from,tick)}
+    }
+    for i in 0..6 {
+        let target=sector_goal(world,sector.x,sector.y,i.to_i64())
+        let c=Choice{target:target,activity:2,site:i.to_i64(),score:92+hash(world,sector.x+i.to_i64(),sector.y+tick/2400)%24}
+        if point_distance(target,from)>2 {best=best_choice(t,d,best,c,from,tick)}
+    }
+    // Prefer a new sector only after a reasonable local stay. Novelty is
+    // reinforced by recent spatial memory, not a forever-completion gate.
+    for n in 0..4 {
+        let dir=(n.to_i64()+hash(world,sector.x,sector.y)%4)%4
+        let neighbor=adjacent_sector(sector.x,sector.y,dir)
+        if !in_world(neighbor.x,neighbor.y) {continue}
+        let gate=frontier_point(world,sector.x,sector.y,dir)
+        let target=Point{x:gate.x+(if dir==0 {2}else if dir==1 {-2}else {0}),y:gate.y+(if dir==2 {2}else if dir==3 {-2}else {0})}
+        let utility=65+clamp((tick-d.entered)/60,0,170)-(if known(neighbor_mask,dir) {135}else {0})
+        best=best_choice(t,d,best,Choice{target:target,activity:3,site:-1,score:utility},from,tick)
+    }
+    best
+}
+// Skip only collinear, collision-checked BFS waypoints. Turns are preserved;
+// no diagonal shortcuts through the corner of a tree, rock, or island.
+fn director_waypoint(path:Vec<Point>,next:i64)->i64 {
+    if next<1 {return next}
+    let a=path[next.to_u64()];let b=path[(next-1).to_u64()]
+    let dx=b.x-a.x;let dy=b.y-a.y;let last=next-1
+    while last>0&&next-last<5 {
+        let c=path[last.to_u64()];let n=path[(last-1).to_u64()]
+        if n.x-c.x!=dx||n.y-c.y!=dy {break}
+        last-=1
+    }
+    last
+}
+// Active braking is distinct from manual friction: a low-drag pilot applies
+// counter-thrust well before the target, rather than overshooting and chasing
+// it in a circle. Velocity varies continuously, preserving realm inertia.
+fn director_motion(t:Terrain,toy:Toy,p:Player,target:Point,moving:bool)->Player {
+    let r=realm_of(t.seed)
+    let speed:i64=if r==1 {172}else if r==2 {212}else if r==4 {205}else if r==5 {160}else if r==6 {184}else {190}
+    let boost:i64=if toy.active>0&&moving&&r!=5 {28}else {0}
+    let limit=speed+boost
+    let sx=if moving {clamp((center(target.x)-p.x)/9,-limit,limit)}else {0}
+    let sy=if moving {clamp((center(target.y)-p.y)/9,-limit,limit)}else {0}
+    let dx=if sx!=0&&sy!=0 {sx*707/1000}else {sx}
+    let dy=if sx!=0&&sy!=0 {sy*707/1000}else {sy}
+    let acceleration:i64=if r==2||r==4 {14}else if r==1||r==6 {18}else {24}
+    let braking:i64=if r==2||r==4 {22}else {30}
+    let vx=approach(p.vx,dx,if abs(dx)<abs(p.vx)||dx*p.vx<0 {braking}else {acceleration})
+    let vy=approach(p.vy,dy,if abs(dy)<abs(p.vy)||dy*p.vy<0 {braking}else {acceleration})
+    let x=if world_fits(t,p.x+vx,p.y){p.x+vx}else{p.x}
+    let y=if world_fits(t,x,p.y+vy){p.y+vy}else{p.y}
+    Player{x:x,y:y,vx:if x==p.x {0}else{vx},vy:if y==p.y {0}else{vy}}
+}

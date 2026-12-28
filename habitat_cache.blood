@@ -1,0 +1,113 @@
+namespace emberwild
+
+// Populations use local sector coordinates and bounded flat slots, so adjacent
+// sectors can be visible before the player crosses. Only nearby creatures tick.
+pub struct HabitatCache {
+    seed:i64
+    sx:i64
+    sy:i64
+    animals:Vec<Player>
+    homes:Vec<Point>
+    foods:Vec<Point>
+    residents:Vec<Player>
+    hunger:Vec<i64>
+    forage:Vec<i64>
+    states:Vec<i64>
+}
+fn blank_habitats(seed:i64)->HabitatCache {
+    HabitatCache{seed:seed,sx:0,sy:0,animals:[],homes:[],foods:[],residents:[],hunger:[],forage:[],states:[]}
+}
+fn habitat_slot(sx:i64,sy:i64,cx:i64,cy:i64)->i64 {
+    let x=cx-sx+1;let y=cy-sy+1
+    if x<0||x>2||y<0||y>2 {-1}else {y*3+x}
+}
+fn habitat_sector(sx:i64,sy:i64,slot:i64)->Point {Point{x:sx-1+slot%3,y:sy-1+slot/3}}
+fn habitats(previous:HabitatCache,world:i64,sx:i64,sy:i64)->HabitatCache {
+    let animals:Vec<Player>=[];let homes:Vec<Point>=[];let foods:Vec<Point>=[];let residents:Vec<Player>=[];let hunger:Vec<i64>=[];let forage:Vec<i64>=[];let states:Vec<i64>=[]
+    for slot in 0..9 {
+        let c=habitat_sector(sx,sy,slot.to_i64())
+        let seed=sector_seed(world,c.x,c.y)
+        let old=habitat_slot(previous.sx,previous.sy,c.x,c.y)
+        let reuse=world==previous.seed&&old>=0&&previous.animals.len()==108
+        for id in 0..12 {
+            if reuse {
+                let k=(old*12+id.to_i64()).to_u64()
+                homes.push(previous.homes[k]);foods.push(previous.foods[k]);animals.push(previous.animals[k]);hunger.push(previous.hunger[k]);forage.push(previous.forage[k]);states.push(previous.states[k])
+            }else{
+                let home=animal_home(seed,id.to_i64())
+                homes.push(home);foods.push(feeding_site(seed,id.to_i64(),home))
+                animals.push(Player{x:center(home.x),y:center(home.y)});hunger.push(200+hash(seed,id.to_i64(),13)%500);forage.push(1000);states.push(0)
+            }
+        }
+        for id in 0..2 {
+            if reuse {residents.push(previous.residents[(old*2+id.to_i64()).to_u64()])}
+            else {
+                let home=resident_anchor(seed,id.to_i64(),false)
+                residents.push(Player{x:center(home.x),y:center(home.y)})
+            }
+        }
+    }
+    HabitatCache{seed:world,sx:sx,sy:sy,animals:animals,homes:homes,foods:foods,residents:residents,hunger:hunger,forage:forage,states:states}
+}
+fn habitat_step(mut h:HabitatCache,tick:i64,p:Player)->i64 {
+    let seen:i64=0
+    for slot in 0..9 {
+        let c=habitat_sector(h.sx,h.sy,slot.to_i64())
+        let local=local_player(p,c.x,c.y)
+        // Do not simulate distant cached neighbors; nearby seam populations
+        // already have consistent positions before becoming the active sector.
+        if local.x < -TILE*18 || local.y < -TILE*18 || local.x>SECTOR_SPAN+TILE*18 || local.y>SECTOR_SPAN+TILE*18 {continue}
+        let seed=sector_seed(h.seed,c.x,c.y)
+        for a in 0..12 {
+            let k=slot*12+a
+            let old=h.animals[k]
+            if slot==4 || abs(old.x-local.x)+abs(old.y-local.y)<TILE*25 {
+                let weather_now=weather(h.seed,tick)
+                let feeding=(h.hunger[k]>650 || h.states[k]==2&&h.hunger[k]>180) && h.forage[k]>120 && weather_now!=2
+                let resting=day_phase(tick)>625 && animal_kind(seed,a.to_i64())!=3 || weather_now==2
+                let phase_tick=if feeding {480*((2-hash(seed,a.to_i64(),61)%8+8)%8)}else if resting {480*((0-hash(seed,a.to_i64(),61)%8+8)%8)}else {tick}
+                h.animals[k]=animal_advance(seed,a.to_i64(),phase_tick,h.homes[k],h.foods[k],old,local)
+                h.states[k]=animal_status(seed,a.to_i64(),phase_tick,h.homes[k],h.foods[k],h.animals[k],local)
+                if feeding && arrived(h.animals[k],h.foods[k]) {
+                    h.hunger[k]=clamp(h.hunger[k]-5,0,1000);h.forage[k]=clamp(h.forage[k]-3,0,1000)
+                }else if tick%12==0 {h.hunger[k]=clamp(h.hunger[k]+3,0,1000)}
+                if tick%30==0 {h.forage[k]=clamp(h.forage[k]+growth(seed,tick)/10,0,1000)}
+            }
+            if slot==4 && visible_animal(local,h.animals[k]) {seen=mark(seen,animal_kind(seed,a.to_i64()),4)}
+        }
+        for id in 0..2 {
+            let k=slot*2+id
+            let r=h.residents[k]
+            if slot==4 || abs(r.x-local.x)+abs(r.y-local.y)<TILE*25 {h.residents[k]=resident_step(seed,id.to_i64(),tick,weather(h.seed,tick),r)}
+        }
+    }
+    seen
+}
+fn nearby_resident(h:HabitatCache,p:Player)->i64 {
+    let local=local_player(p,h.sx,h.sy)
+    near_resident(local,h.residents[8],h.residents[9])
+}
+
+// A tending ritual visits an actual feeding patch. The nearest depleted
+// patch receives a small, bounded recovery while the explorer is present.
+fn tending_target(h:HabitatCache,p:Player)->Point {
+    let local=local_player(p,h.sx,h.sy)
+    let best:i64=1000*TILE;let selected:i64=48
+    for a in 48..60 {
+        let f=h.foods[a]
+        let score=abs(local.x-center(f.x))+abs(local.y-center(f.y))+h.forage[a]*8
+        if score<best {best=score;selected=a.to_i64()}
+    }
+    let f=h.foods[selected.to_u64()]
+    Point{x:h.sx*SIZE+f.x,y:h.sy*SIZE+f.y}
+}
+fn tend_nearby(mut h:HabitatCache,p:Player)->i64 {
+    let local=local_player(p,h.sx,h.sy);let repaired:i64=0
+    for a in 48..60 {
+        let f=h.foods[a]
+        if abs(local.x-center(f.x))+abs(local.y-center(f.y))<TILE*2 {
+            let before=h.forage[a];h.forage[a]=clamp(before+18,0,1000);repaired+=h.forage[a]-before
+        }
+    }
+    repaired
+}

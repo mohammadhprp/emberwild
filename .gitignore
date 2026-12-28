@@ -1,0 +1,13 @@
+build/
+dist/
+target/
+.DS_Store
+.blood/
+.toolchain/
+.env
+.env.*
+*.app/
+*.dmg
+*.zip
+*.log
+progress.v1*

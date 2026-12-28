@@ -1,0 +1,204 @@
+namespace emberwild
+
+// BFS on the actual traversable tile map. Bounded by SIZE²; no teleport or wall bypass.
+priv fn route(seed: i64, start: Point, dest: Point) -> Vec<Point> {
+    let parent: Vec<i64> = Vec.with_capacity((SIZE*SIZE).to_u64())
+    for i in 0..(SIZE*SIZE) { parent.push(-1) }
+    let work: Vec<i64> = Vec.with_capacity((SIZE*SIZE).to_u64())
+    let first = start.y*SIZE+start.x
+    let last = dest.y*SIZE+dest.x
+    if !walkable(seed,start.x,start.y) || !walkable(seed,dest.x,dest.y) { return [] }
+    parent[first.to_u64()] = first
+    work.push(first)
+    let head: u64 = 0
+    while head < work.len() {
+        let node = work[head]
+        head += 1
+        if node == last { break }
+        for d in 0..4 {
+            let x = node % SIZE + (if d == 0 {1} else if d == 1 {-1} else {0})
+            let y = node / SIZE + (if d == 2 {1} else if d == 3 {-1} else {0})
+            if x < 0 || y < 0 || x >= SIZE || y >= SIZE {continue}
+            let n = y*SIZE+x
+            if parent[n.to_u64()] == -1 && walkable(seed,x,y) {
+                parent[n.to_u64()] = node
+                work.push(n)
+            }
+        }
+    }
+    let result: Vec<Point> = []
+    if parent[last.to_u64()] == -1 {return result}
+    let node = last
+    while node != first {
+        result.push(Point{x:node%SIZE,y:node/SIZE})
+        node = parent[node.to_u64()]
+    }
+    result.push(start)
+    result
+}
+
+test "same seed same world, different seeds vary" {
+    let changes: i64 = 0
+    for y in 0..SIZE {
+        for x in 0..SIZE {
+            assert tile(47,x,y) == tile(47,x,y)
+            if tile(47,x,y) != tile(19,x,y) {changes += 1}
+        }
+    }
+    assert changes > 200
+}
+test "bridge connectivity and landmark access" (seed: u64) {
+    for i in 0..6 {
+        let from = goal_at((seed%10000).to_i64(),i.to_i64())
+        let to = goal_at((seed%10000).to_i64(),((i+1)%6).to_i64())
+        let p = route((seed%10000).to_i64(),from,to)
+        assert p.len() > 1
+        for q in p.view_of() {assert walkable((seed%10000).to_i64(),q.x,q.y)}
+    }
+}
+test "collision cannot enter river" {
+    let seed = 47
+    let p = Player{x:center(32),y:center(11)}
+    for i in 0..800 {
+        p=advance(seed,p,1,0)
+        assert fits(seed,p.x,p.y)
+    }
+    assert p.x < center(35)
+}
+test "autopilot reaches every landmark across all eight realms" (seed:u64) {
+    for realm in 0..REALMS {
+        let world=(seed%100000).to_i64()+realm*100000
+        let p = Player{}
+        for i in 0..6 {
+            let path = route(world,Point{x:p.x/TILE,y:p.y/TILE},goal_at(world,i.to_i64()))
+            assert path.len()>0
+            for j in 0..path.len() {
+                let at=path[path.len()-1-j]
+                let elapsed: i64=0
+                while !arrived(p,at) {
+                    let steer=steering(p,at)
+                    p=advance(world,p,steer.x,steer.y)
+                    elapsed += 1
+                    assert elapsed<300
+                    assert fits(world,p.x,p.y)
+                }
+            }
+            assert p.x/TILE == goal_at(world,i.to_i64()).x && p.y/TILE == goal_at(world,i.to_i64()).y
+        }
+    }
+}
+test "ground stops before water and space retains momentum" {
+    let ground=Player{}
+    let space=Player{}
+    for i in 0..30 {
+        ground=advance(47,ground,1,0)
+        space=advance(200047,space,1,0)
+    }
+    let g=ground.x
+    let s=space.x
+    for i in 0..10 {
+        ground=advance(47,ground,0,0)
+        space=advance(200047,space,0,0)
+    }
+    assert ground.vx==0
+    assert space.vx>0
+    assert space.x-s > ground.x-g
+}
+
+test "wildlife remains collision safe in seeded habitats" (seed:u64) {
+    for realm in 0..REALMS {
+        let world=(seed%100000).to_i64()+realm*100000
+        for id in 0..12 {
+            let home=animal_home(world,id.to_i64())
+            let animal=Player{x:center(home.x),y:center(home.y)}
+            let food=feeding_site(world,id.to_i64(),home)
+            assert fits(world,animal.x,animal.y)
+            for tick in 0..1500 {
+                animal=animal_advance(world,id.to_i64(),tick.to_i64(),home,food,animal,Player{})
+                assert fits(world,animal.x,animal.y)
+            }
+        }
+    }
+}
+
+test "manual exploration can hand control back to autopilot" (seed:u64) {
+    let world=(seed%100000).to_i64()
+    let p=Player{}
+    for i in 0..1500 {
+        let phase=(i/200+seed%4)%4
+        p=advance(world,p,if phase==0 {1} else if phase==2 {-1} else {0},if phase==1 {1} else if phase==3 {-1} else {0})
+        assert fits(world,p.x,p.y)
+    }
+    let target=goal_at(world,2)
+    let path=route(world,Point{x:p.x/TILE,y:p.y/TILE},target)
+    assert path.len()>0
+    for j in 0..path.len() {
+        let at=path[path.len()-1-j]
+        let elapsed:i64=0
+        while !arrived(p,at) {
+            let steer=steering(p,at)
+            p=advance(world,p,steer.x,steer.y)
+            elapsed+=1
+            assert elapsed<300
+            assert fits(world,p.x,p.y)
+        }
+    }
+    assert arrived(p,target)
+}
+
+test "journal remembers unique sightings without a completion goal" {
+    let mask:i64=0
+    mask=mark(mask,2,6)
+    mask=mark(mask,2,6)
+    assert mask==4
+    assert known(mask,2)
+    for i in 0..6 {mask=mark(mask,i.to_i64(),6)}
+    assert mask==63
+    assert mark(mask,-1,6)==mask && mark(mask,6,6)==mask
+}
+test "inspection bounded by proximity and wildlife sight distance" {
+    let g=goal_at(47,2)
+    let p=Player{x:center(g.x),y:center(g.y)}
+    assert inspect_near_at(47,p)==2
+    assert inspect_near_at(47,Player{x:center(68),y:center(68)})==-1
+    assert visible_animal(p,Player{x:p.x+TILE,y:p.y})
+    assert !visible_animal(p,Player{x:p.x+TILE*4,y:p.y})
+    assert day_phase(0)==0 && day_phase(10800)==250 && day_phase(43200)==0
+}
+test "residents stay in safe local households and contact is spatial" (seed:u64) {
+    for realm in 0..REALMS {
+        let world=(seed%100000).to_i64()+realm*100000
+        for id in 0..2 {
+            let home=resident_anchor(world,id.to_i64(),false)
+            let work=resident_anchor(world,id.to_i64(),true)
+            assert walkable(world,home.x,home.y)
+            assert walkable(world,work.x,work.y)
+            let p=Player{x:center(home.x),y:center(home.y)}
+            for phase in 0..4 {
+                for t in 0..400 {
+                    p=resident_step(world,id.to_i64(),phase.to_i64()*10800+t.to_i64(),weather(world,phase.to_i64()*10800+t.to_i64()),p)
+                    assert fits(world,p.x,p.y)
+                    assert abs(p.x-center(home.x))+abs(p.y-center(home.y))<=TILE*5
+                }
+            }
+            assert near_resident(p,p,Player{x:center(68),y:center(68)})==0
+        }
+    }
+}
+
+test "seeded animal cohorts keep every species but vary composition" {
+    let changed:i64=0
+    for realm in 0..REALMS {
+        let a=47+realm*100000
+        let b=91+realm*100000
+        let mask:i64=0
+        for i in 0..12 {
+            let k=animal_kind(a,i.to_i64())
+            assert k>=0 && k<4
+            mask=mark(mask,k,4)
+            if k!=animal_kind(b,i.to_i64()) {changed+=1}
+        }
+        assert mask==15
+    }
+    assert changed>0
+}

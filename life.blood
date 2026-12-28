@@ -1,0 +1,93 @@
+namespace emberwild
+
+// A world clock, not a progression clock. Weather and plant abundance are
+// smooth seeded phenomena; inhabitants respond to them, not player statistics.
+fn weather(seed:i64,tick:i64)->i64 { (hash(seed, tick/10800, 71)%4 + realm_of(seed))%4 }
+fn weather_strength(tick:i64)->i64 {
+    let t=tick%10800
+    clamp(if t<1800 {t/18}else if t>9000 {(10800-t)/18}else {100},0,100)
+}
+// Ground retains moisture after precipitation; underwater currents and orbital
+// dust are not rain. Cold ground retains snow instead of liquid puddles.
+fn moisture(seed:i64,tick:i64)->i64 {
+    let r=realm_of(seed)
+    if !(r==0||r==4||r==5||r==7) {return 0}
+    let t=tick%10800
+    let now=weather(seed,tick)
+    let previous=if tick>=10800 {weather(seed,tick-10800)}else {-1}
+    let precipitation=now==1||r==4&&now==2
+    let previous_wet=previous==1||r==4&&previous==2
+    if precipitation {return clamp(t/36+if previous_wet {65}else {0},0,100)}
+    if previous_wet {return clamp(100-t/72,0,100)}
+    0
+}
+fn growth(seed:i64,tick:i64)->i64 {
+    let time=(tick/120+hash(seed,17,93)%60)%120
+    let rise=if time<60 {time}else {120-time}
+    clamp(30+rise+moisture(seed,tick)/5+if realm_of(seed)==1&&weather(seed,tick)==1 {10}else {0},0,100)
+}
+
+@derive(Copy, Eq) pub struct Toy {
+    x:i64
+    y:i64
+    active:i64
+    phase:i64
+}
+fn toy_anchor(world:i64,sector:Point)->Point {sector_goal(world,sector.x,sector.y,0)}
+fn new_toy(world:i64,sector:Point)->Toy {
+    let g=toy_anchor(world,sector)
+    Toy{x:center(g.x),y:center(g.y),active:0,phase:0}
+}
+fn toy_near(t:Toy,p:Player)->bool {abs(t.x-p.x)+abs(t.y-p.y)<TILE*3/2}
+fn toy_toggle(t:Toy,p:Player)->Toy {
+    if t.active>0 {return Toy{x:t.x,y:t.y,active:0,phase:t.phase}}
+    if !toy_near(t,p) {return t}
+    Toy{x:t.x,y:t.y,active:960,phase:t.phase}
+}
+fn toy_motion(t:Terrain,toy:Toy,p:Player,dx:i64,dy:i64)->Player {
+    if toy.active<=0 {return advance_world(t,p,dx,dy)}
+    let realm=realm_of(t.seed)
+    let speed=motion_velocity(t.seed,p,dx,dy,terrain_tile(t,floor_div(p.x,TILE),floor_div(p.y,TILE)))
+    // Toys add directional impulse/inertia to usual realm movement; collision
+    // uses the same four-corner terrain check. The echo stone emits a pulse
+    // in place instead of propelling the explorer.
+    let thrust:i64=if realm==0 {18}else if realm==1 {29}else if realm==2 {58}else if realm==3 {46}else if realm==4 {32}else if realm==5 {0}else if realm==6 {36}else {22}
+    let breeze:i64=if realm==0||realm==1||realm==3||realm==6 {if (toy.phase/120)%2==0 {15}else {-15}}else {0}
+    let vx=clamp(speed.x+dx*thrust+breeze,-310,310)
+    let vy=clamp(speed.y+dy*thrust,-310,310)
+    let x=if world_fits(t,p.x+vx,p.y){p.x+vx}else{p.x}
+    let y=if world_fits(t,x,p.y+vy){p.y+vy}else{p.y}
+    Player{x:x,y:y,vx:if x==p.x {0}else{vx},vy:if y==p.y {0}else{vy}}
+}
+fn toy_step(world:i64,t:Toy,p:Player)->Toy {
+    if t.active<=0 {return t}
+    // Echo stone stays where tapped; a machine, sled or vessel follows the
+    // wanderer's physical position. The collision system owns every step.
+    if realm_of(world)==5 {return Toy{x:t.x,y:t.y,active:t.active-1,phase:t.phase+1}}
+    Toy{x:p.x,y:p.y,active:t.active-1,phase:t.phase+1}
+}
+// Rituals: refreshment (4), tending (5), rest (6), and shelter (7).
+// Each realm's analogue uses a real nearby landmark, not a fictional HUD task.
+fn daily_routine(world:i64,tick:i64)->i64 {
+    let phase=day_phase(tick)
+    if weather(world,tick)==2 && weather_strength(tick)>30 {return 7}
+    if realm_of(world)==0 && weather(world,tick)==1 && moisture(world,tick)>35 {return 7}
+    if phase>=625 {return 6}
+    if phase<250 {return 4}
+    5
+}
+fn routine_site(world:i64,activity:i64)->i64 {
+    let r=realm_of(world)
+    if activity==4 {return if r==1 {4}else if r==3 {1}else if r==5 {3}else if r==7 {4}else {0}}
+    if activity==5 {return if r==0 {1}else if r==1||r==2||r==3||r==6||r==7 {2}else if r==4 {0}else {3}}
+    if activity==6 {return if r==0||r==7 {4}else if r==1 {1}else if r==3 {2}else if r==5 {3}else {0}}
+    if r==1 {4}else if r==3 {2}else if r==5 {3}else if r==7 {4}else {0}
+}
+fn curiosity_target(world:i64,sector:Point,activity:i64,episode:i64,direction:i64)->Point {
+    if activity>=4 {return sector_goal(world,sector.x,sector.y,routine_site(world,activity))}
+    if activity==3 {return frontier_point(world,sector.x,sector.y,direction)}
+    if activity==0 {return toy_anchor(world,sector)}
+    if activity==1 {return sector_goal(world,sector.x,sector.y,if episode%2==0 {0}else {2})}
+    sector_goal(world,sector.x,sector.y,(episode*3+1)%6)
+}
+fn activity_pause(activity:i64)->i64 {if activity==0 {240}else if activity==1 {600}else if activity==2 {360}else if activity==3 {60}else if activity==4 {720}else if activity==5 {840}else if activity==6 {1080}else {960}}

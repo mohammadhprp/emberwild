@@ -1,0 +1,29 @@
+namespace emberwild
+
+// Six places and four wildlife kinds per realm, remembered in this session.
+fn mark(mask:i64,index:i64,limit:i64)->i64 {
+    if index<0 || index>=limit {return mask}
+    let one:i64=1
+    mask | (one << index)
+}
+fn known(mask:i64,index:i64)->bool { let one:i64=1; (mask & (one << index))!=0 }
+fn inspect_near_at(seed:i64,p:Player)->i64 {
+    let closest:i64=-1
+    let best:i64=TILE*5/2
+    for i in 0..6 {
+        let g=goal_at(seed,i.to_i64())
+        let a=abs(center(g.x)-p.x)+abs(center(g.y)-p.y)
+        let b=abs(center(g.x)-p.x)+abs(center(g.y+2)-p.y)
+        let distance=if a<b {a} else {b}
+        if distance<best {closest=i.to_i64();best=distance}
+    }
+    closest
+}
+fn visible_animal(p:Player,a:Player)->bool {
+    let distance=abs(p.x-a.x)+abs(p.y-a.y)
+    distance<TILE*4 && distance>TILE/3
+}
+fn day_phase(tick:i64)->i64 {
+    // A quiet six-minute cycle, independent of real wall clock.
+    (tick%43200)*1000/43200
+}

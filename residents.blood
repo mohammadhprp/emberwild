@@ -1,0 +1,42 @@
+namespace emberwild
+
+// Two authored residents per realm. Their visual names/dialogue are native
+// presentation, while home/work/day routines and actual interaction live here.
+fn resident_anchor(seed:i64,id:i64,work:bool)->Point {
+    let g=goal_at(seed,if id==0 {0} else {2})
+    let side:i64=if hash(seed,id,82)%2==0 {1} else {-1}
+    let x=g.x+side
+    let y=g.y+(if work {2} else {1})
+    if walkable(seed,x,y) {return Point{x:x,y:y}}
+    if walkable(seed,g.x+side,g.y) {return Point{x:g.x+side,y:g.y}}
+    g
+}
+fn resident_target(seed:i64,id:i64,tick:i64,climate:i64)->Point {
+    let phase=(day_phase(tick)/250 + id)%4
+    if phase==0 || phase==3 || climate==2 {resident_anchor(seed,id,false)}
+    else {resident_anchor(seed,id,true)}
+}
+fn resident_state(seed:i64,id:i64,tick:i64,climate:i64,p:Player)->i64 {
+    let phase=(day_phase(tick)/250 + id)%4
+    if !arrived(p,resident_target(seed,id,tick,climate)) {return 0}
+    if phase==0 || phase==3 || climate==2 {1} else {2}
+}
+fn resident_step(seed:i64,id:i64,tick:i64,climate:i64,old:Player)->Player {
+    let at=resident_target(seed,id,tick,climate)
+    let steer=steering(old,at)
+    let moved=advance(seed,old,steer.x,steer.y)
+    // Residents are slower than the explorer and remain near their home/landmark.
+    let stride:i64=if id==0 {3} else {2}
+    let nx=old.x+(moved.x-old.x)/stride
+    let x=if fits(seed,nx,old.y) {nx} else {old.x}
+    let ny=old.y+(moved.y-old.y)/stride
+    let y=if fits(seed,x,ny) {ny} else {old.y}
+    Player{x:x,y:y,vx:moved.vx,vy:moved.vy}
+}
+fn near_resident(p:Player,r0:Player,r1:Player)->i64 {
+    let d0=abs(p.x-r0.x)+abs(p.y-r0.y)
+    let d1=abs(p.x-r1.x)+abs(p.y-r1.y)
+    if d0<TILE*2 && d0<=d1 {0}
+    else if d1<TILE*2 {1}
+    else {-1}
+}

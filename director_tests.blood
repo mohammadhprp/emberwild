@@ -1,0 +1,43 @@
+namespace emberwild
+
+test "director brakes a sliding explorer without circling a target" {
+    for r in 0..REALMS {
+        let world=47+r*100000
+        let t=stream(blank_terrain(world),world,0,0)
+        let target=sector_goal(world,0,0,0)
+        let toy=new_toy(world,Point{x:0,y:0})
+        let p=Player{x:center(target.x)-TILE,y:center(target.y),vx:220,vy:0}
+        let reversals:i64=0
+        for i in 0..360 {
+            let old=p
+            p=director_motion(t,toy,p,target,true)
+            if p.vx*old.vx<0 {reversals+=1}
+            assert world_fits(t,p.x,p.y)
+        }
+        assert arrived(p,target)&&abs(p.vx)+abs(p.vy)<10&&reversals<=1
+    }
+}
+test "goal failure cooldown and recent positions prevent repeated looping" {
+    let d=director_new(0)
+    let c=Choice{target:Point{x:9,y:6},activity:2,site:0,score:150}
+    let from=Point{x:6,y:6}
+    let fresh=director_score(d,c,from,0)
+    director_remember(mut d,c,10,false)
+    assert director_score(d,c,from,120)==-999999
+    assert director_score(d,c,from,25000)==fresh
+    let other=Choice{target:Point{x:22,y:6},activity:2,site:1,score:150}
+    assert director_score(d,other,from,120)>-999999
+    director_sample(mut d,Player{x:center(9),y:center(6)},240)
+    assert director_score(d,c,from,5100)<fresh
+}
+test "committed route advances monotonically and recovers only after stall" {
+    let line:Vec<Point>=[Point{x:3,y:2},Point{x:3,y:1},Point{x:3,y:0},Point{x:2,y:0},Point{x:1,y:0},Point{x:0,y:0}]
+    assert director_waypoint(line,5)==2&&director_waypoint(line,2)==0
+    let d=director_new(0)
+    director_commit(mut d,5,0)
+    assert !director_stalled(mut d,5,400)
+    assert director_stalled(mut d,5,421)
+    assert !director_stalled(mut d,2,422)
+    assert !director_stalled(mut d,2,800)
+    assert director_stalled(mut d,2,843)
+}

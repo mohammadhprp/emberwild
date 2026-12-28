@@ -1,0 +1,43 @@
+namespace emberwild
+
+fn fits(seed: i64, x: i64, y: i64) -> bool {
+    let r = 720
+    x > r && y > r && x < SIZE * TILE - r && y < SIZE * TILE - r &&
+    walkable(seed, (x-r)/TILE, (y-r)/TILE) && walkable(seed,(x+r)/TILE,(y-r)/TILE) &&
+    walkable(seed,(x-r)/TILE,(y+r)/TILE) && walkable(seed,(x+r)/TILE,(y+r)/TILE)
+}
+@derive(Copy, Eq) pub struct Player {
+    x: i64 = 26624
+    y: i64 = 26624
+    vx: i64 = 0
+    vy: i64 = 0
+}
+pub fn realm_of(seed:i64)->i64 { (seed/100000)%REALMS }
+fn motion_velocity(seed:i64,p:Player,dx:i64,dy:i64,kind:i64)->Point {
+    let realm = realm_of(seed)
+    let speed:i64 = if realm==0 {224} else if realm==1 {190} else if realm==2 {250}
+        else if realm==3 {200} else if realm==4 {242} else if realm==5 {174}
+        else if realm==6 {205} else {215}
+    let limit = if dx != 0 && dy != 0 { speed*707/1000 } else { speed }
+    let acceleration:i64 = if realm==0 {27} else if realm==1 {14} else if realm==2 {10}
+        else if realm==3 {23} else if realm==4 {11} else if realm==5 {22}
+        else if realm==6 {15} else {30}
+    let drag:i64 = if realm==0 {27} else if realm==1 {7} else if realm==2 {3}
+        else if realm==3 {19} else if realm==4 {4} else if realm==5 {23}
+        else if realm==6 {8} else {27}
+    // Gentle coherent swim currents in open reef, not on navigation channels.
+    let drift:i64=if realm==1 {8} else if realm==3 {5} else if realm==6 {12} else {0}
+    let current:i64 = if drift!=0 && kind==GROUND {
+        if (p.y/TILE/12)%2==0 {drift} else {-drift}
+    } else {0}
+    let vx = approach(p.vx, clamp(dx,-1,1)*limit+current, if dx==0 {drag} else {acceleration})
+    let vy = approach(p.vy, clamp(dy,-1,1)*limit, if dy==0 {drag} else {acceleration})
+    Point{x:vx,y:vy}
+}
+pub fn advance(seed:i64,p:Player,dx:i64,dy:i64)->Player {
+    let v=motion_velocity(seed,p,dx,dy,tile(seed,p.x/TILE,p.y/TILE))
+    let vx=v.x;let vy=v.y
+    let x = if fits(seed,p.x+vx,p.y) { p.x+vx } else { p.x }
+    let y = if fits(seed,x,p.y+vy) { p.y+vy } else { p.y }
+    Player { x: x, y: y, vx: if x == p.x {0} else {vx}, vy: if y == p.y {0} else {vy} }
+}
