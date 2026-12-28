@@ -1,5 +1,7 @@
 # Engine
 
+The Blood implementation lives in `src/engine/` with its guarded fixtures in `src/engine/tests/`; native SDL3, rendering, audio and persistence sources are in `src/native/`. The root `package.blood` is the package manifest.
+
 The game uses a fixed 120 Hz Blood simulation and a bounded 3×3 resident cache of deterministic 72×72 sectors. Global signed coordinates preserve movement across shared-edge gates. The 8 realms share a planar collision model, with distinct drag/acceleration and physical toys. The renderer uses genuine xyz voxel geometry and a CPU per-pixel z-buffer presented by SDL3 Metal textures, not GPU triangles or vertical traversal physics.
 
 The autonomous director never teleports or chases a moving target indefinitely. It scores reachable candidate positions by time, weather, local novelty, recent routes and activity cooldowns, commits to a collision-checked BFS path, skips only collinear waypoints, and actively brakes to avoid overshoot in low-drag realms. A progress deadline allows one recovery replan and temporarily rejects blocked destinations. Reaching a site initiates an actual routine, social encounter, observation or toy interaction. The director's short, bounded memory is session-only and independent of saved memories; movement input takes over instantly. There is no progression score. Only resident sectors are simulated.

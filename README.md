@@ -15,6 +15,13 @@ A peaceful native voxel world to explore or simply watch. An expressive orange g
 
 ![Actual Frostline gameplay](assets/gameplay.jpg)
 
+## Project structure
+
+- `src/engine/` — Blood game loop, physics, world, autonomous director and ecology.
+- `src/engine/tests/` — Blood guarded and seeded regression fixtures.
+- `src/native/` — SDL3 rendering, input, audio and local persistence.
+- `tests/` — native C integration tests; `assets/`, `scripts/`, and `docs/` contain resources, build tools and documentation.
+
 ## Build locally
 
 Apple Silicon macOS, Blood 0.0.23-pre-alpha, SDL3 3.4.22 and Xcode command-line tools. Install SDL3 through Homebrew; install Python 3, then make the compatible Blood compiler available on PATH or set `BLOOD_BIN` to its executable.

@@ -1,4 +1,4 @@
-#include "../../src/native3d.c"
+#include "../../src/native/native3d.c"
 #include <assert.h>
 static int click(int x,int y){
     float wx=0,wy=0;

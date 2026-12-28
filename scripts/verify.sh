@@ -9,7 +9,7 @@ test -x "$BLOOD_BIN" || { echo "Set BLOOD_BIN to Blood 0.0.23." >&2; exit 1; }
 "$BLOOD_BIN" lint
 "$BLOOD_BIN" test --release --guard
 "$BLOOD_BIN" test --release --seeds 1234:64
-clang -fsyntax-only -std=c11 -Wall -Wextra -Werror -DEMBERWILD_AUDIO=1 -I/opt/homebrew/include src/native3d.c
+clang -fsyntax-only -std=c11 -Wall -Wextra -Werror -DEMBERWILD_AUDIO=1 -I/opt/homebrew/include src/native/native3d.c
 sh scripts/test-menu.sh
 sh scripts/test-progress.sh
 sh scripts/test-audio.sh
