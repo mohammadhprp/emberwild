@@ -38,6 +38,7 @@ static int origin_x=0,origin_y=0,sector_x=0,sector_y=0;
 static int current_activity=0,regions_seen=1;static bool save_unavailable=false;
 static bool explore_seen=false,sector_atlas=false;
 static int weather_kind=0,weather_power=0,plant_growth=50;
+static int activity_hint_code=0,activity_hint_until=0;
 static int routine_kind=0,routine_remaining=0,ground_moisture=0,routine_visits=0;
 static int routine_counts[13],first_routine=0,conversation_count=0,last_routine_episode=-1,weather_transitions=0,weather_mask=0,day_mask=0;
 static bool capture_fast=false,capture_exit=false,maximize_test=false;
@@ -1517,6 +1518,11 @@ static void hud(int mode,int goal,int visits){
         recta(bx,by,boxw,42,p->ui_ink,230);rect(bx,by,2,42,p->accent2);
         text(bx+9,by+6,site_name(observation),1,p->accent2);
         wrap_text(bx+9,by+20,observation==5&&atlas_present()?"The old atlas marks distant trails.":observations[realm][observation],38,p->ui);
+    }else if(activity_hint_code>0&&frame_tick<activity_hint_until){
+        static const char *messages[]={"","Find a riverbank or wooded clearing.","Find a real water bank.","Find a dry woodland clearing.","Approach a resident, toy or landmark.","Camping - F to stop.","Fishing - F to stop.","Back to exploring.","Wait for calmer weather."};
+        const char *message=messages[clamp(activity_hint_code,0,8)];
+        int boxw=(int)ceilf(ui_text_measure(message,1))+24,bx=(W-boxw)/2,by=H-35;
+        recta(bx,by,boxw,22,p->ui_ink,210);text(bx+12,by+6,message,1,p->ui);
     }
     }
     help_button();
@@ -1606,6 +1612,7 @@ int ew_init(void){
 }
 int ew_seed(void){return seed;}
 void ew_realm(int value){
+    activity_hint_code=activity_hint_until=0;
     if(realm!=clamp(value,0,7))transition_pulse=true;
     realm=clamp(value,0,7);p=&palettes[realm];
     context_seen=false;discovered_mask=0;wildlife_mask=0;observation=-1;nearest=-1;player_action=0;
@@ -1636,6 +1643,10 @@ void ew_explore(int sx,int sy,int activity,int storage,int regions,int goal_x,in
     metrics_goal_x=goal_x;metrics_goal_y=goal_y;
     if(sx!=sector_x||sy!=sector_y||!context_seen||!explore_seen){sector_atlas=false;int bx=sx*MAP,by=sy*MAP;for(int y=by;y<by+MAP&&!sector_atlas;y++)for(int x=bx;x<bx+MAP;x++)if(landmark_metadata(x,y)&16){sector_atlas=true;break;}}
     sector_x=sx;sector_y=sy;current_activity=clamp(activity,0,12);save_unavailable=storage!=0;regions_seen=imax(1,regions);explore_seen=true;
+}
+void ew_activity_hint(int code){
+    activity_hint_code=clamp(code,0,8);activity_hint_until=frame_tick+360;
+    if(replay_frames&&env_int("EW_CONTEXT_TEST",0,0,1)==1)fprintf(stderr,"CONTEXT_HINT code=%d\n",activity_hint_code);
 }
 int ew_start_tick(void){return replay_frames?env_int("EW_START_TICK",0,0,432000):0;}
 void ew_routine(int kind,int remaining,int wetness,int episode){
@@ -1689,7 +1700,7 @@ int ew_poll(void){
     int bits=0;
     if(replay_frames&&(frame_count>=replay_frames||(capture_exit&&captured_ritual)))return -1;
     update_viewport();
-    if(replay_frames&&env_int("EW_CONTEXT_TEST",0,0,1)==1&&(frame_count==12||frame_count==36)){
+    if(replay_frames&&env_int("EW_CONTEXT_TEST",0,0,1)==1&&(frame_count==(replay_auto?1:12)||frame_count==36)){
         SDL_Event f={0};f.type=SDL_EVENT_KEY_DOWN;f.key.scancode=SDL_SCANCODE_F;f.key.windowID=SDL_GetWindowID(window);SDL_PushEvent(&f);
     }
     SDL_Event ev;

@@ -447,7 +447,7 @@ static void toy3(float x,float y){
 // canyon, while other realms use it for ice, void, or submerged passages.
 static bool fish_water3(int tx,int ty){
     if(tile_at(tx,ty)!=WATER)return false;
-    if(realm==0||realm==7)return true;
+    if(realm==0||realm==5||realm==7)return true;
     if(realm!=3)return false;
     int x=posmod(tx,MAP),y=posmod(ty,MAP);
     return (x-15)*(x-15)*9+(y-30)*(y-30)*16<=144||(x-53)*(x-53)*9+(y-60)*(y-60)*16<=144;
@@ -488,7 +488,7 @@ static void routine3(float x,float y){
         for(int i=0;i<5;i++)box3(hx-dx*i*.65f,hy-dy*i*.65f,hz+i*swing*.34f,.65f,.65f,.8f,0xb48a5d);
         box3(hx,hy,hz-.2f,2.6f,2.0f,1.2f,0xb5c1c1);
         if(swing<.08f)for(int i=0;i<3;i++)box3(ax+lx*(i-1)*2,ay+ly*(i-1)*2,2.9f+i*.45f,.45f,.45f,.5f,0xe6c08a);
-    }else if(routine_kind==10&&(realm==0||realm==3||realm==7)){
+    }else if(routine_kind==10&&(realm==0||realm==3||realm==5||realm==7)){
         // The rod reaches a real neighboring water tile, never a fake pond.
         float dx=0,dy=0;int tx=floor_div((int)floorf(x),TILE),ty=floor_div((int)floorf(y),TILE);
         if(fish_water3(tx-1,ty))dx=-1;else if(fish_water3(tx+1,ty))dx=1;else if(fish_water3(tx,ty-1))dy=-1;else if(fish_water3(tx,ty+1))dy=1;
@@ -646,6 +646,7 @@ void ew_draw(int x,int y,int vx,int vy,int mode,int goal,int visits,int tick){
     previous_frame=SDL_GetPerformanceCounter();
 }
 void ew_shutdown(void){
+    if(replay_frames&&env_int("EW_CONTEXT_TEST",0,0,1)==1)fprintf(stderr,"CONTEXT_FINAL mode=%d routine=%d\n",last_mode,routine_kind);
     if(metrics_only)fprintf(stderr,"TRAJECTORY first_routine=%d coffee=%d tending=%d rest=%d shelter=%d fire=%d chop=%d fish=%d play=%d watch=%d conversations=%d weather_transitions=%d weather_mask=%d day_mask=%d samples=%d unique=%d revisits=%d transitions=%d reversals=%d stalled=%d longest=%d goal_switches=%d distance=%lld first_frontier_tick=%d regions=%d routines=%d encounters=%d toys=%d arrivals=%d failures=%d replans=%d\n",first_routine,routine_counts[4],routine_counts[5],routine_counts[6],routine_counts[7],routine_counts[8],routine_counts[9],routine_counts[10],routine_counts[11],routine_counts[12],conversation_count,weather_transitions,weather_mask,day_mask,m_samples,m_unique,m_revisits,m_tile_changes,m_reversals,m_stationary,m_longest,m_goal_switches,m_distance,m_first_frontier,regions_seen,routine_visits,encounters,toy_uses,metrics_arrivals,metrics_failures,metrics_replans);
     if(bench)fprintf(stderr,"Emberwild 3D: depth-buffer CPU raster %dx%d, peak triangles %d, CPU raster mean %.3f ms max %.3f ms, winter_trees_peak=%d, SDL presents texture\n",raster_w,raster_h,peak_triangles3,raster_frames?raster_ms/raster_frames:0,max_raster_ms,winter_tree_peak);
     clear_labels();

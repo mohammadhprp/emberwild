@@ -102,7 +102,8 @@ fn barrier(seed:i64,x:i64,y:i64)->bool {
         return ellipse(x,y,23,31,9,7)||ellipse(x,y,51,12,8,5)||ellipse(x,y,44,46,6,8)
     }
     if realm==5 {
-        // Cavern chasms are enclosed, rather than one river dividing the map.
+        // Cavern groundwater pools are enclosed, with bridge crossings over
+        // genuine underground water rather than the sky realm's void.
         return ellipse(x,y,34,12,4,6)||ellipse(x,y,38,36,5,8)||ellipse(x,y,25,60,7,4)
     }
     if realm==6 {

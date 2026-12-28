@@ -1,7 +1,7 @@
 # Changelog
 
 ## 0.3.7 (local development)
-- Crossed sculpted firewood, charred bark and growth rings, glowing embers, organic animated flames, rising sparks and localized depth-aware warmth. Contextual fishing on actual river, oasis and canal banks and campfires in genuine wooded clearings across suitable realms; distinct miniature hats and resting poses and manual F interaction. Frozen lakes, canyons, vacuum and sky void are not counted as fishing water.
+- Crossed sculpted firewood, charred bark and growth rings, glowing embers, organic animated flames, rising sparks and localized depth-aware warmth. Contextual fishing on actual river, oasis, cavern pool and canal banks and campfires in genuine wooded clearings across suitable realms; distinct miniature hats and resting poses and F interaction works in Manual and Auto, with a short contextual hint on invalid input. Frozen lakes, canyons, vacuum and sky void are not counted as fishing water.
 
 ## 0.3.6 (local development)
 - Auto mode resumes an interrupted route or a quiet scene instead of resetting the daily routine. Manual movement still takes over immediately. Seeded side stories, actual nearby fishing and chopping firewood sites, warm fire visits, resident games and conversations broaden the everyday rhythm; no scores or objectives.

@@ -20,6 +20,7 @@ extern service Native {
     fn life(weather:i32,strength:i32,growth:i32,toy_x:i32,toy_y:i32,toy_active:i32,toy_phase:i32) = "ew_life";
     fn director_stats(arrivals:i32,failures:i32,replans:i32) = "ew_director_stats";
     fn routine(kind:i32,remaining:i32,wetness:i32,episode:i32) = "ew_routine";
+    fn activity_hint(code:i32) = "ew_activity_hint";
     fn start_tick()->i32 = "ew_start_tick";
     fn progress_open(seed:i32)->i32 = "ew_progress_open";
     fn progress_marks(realm:i32,sx:i32,sy:i32,kind:i32)->i32 = "ew_progress_marks";
@@ -157,26 +158,40 @@ pub fn main() {
                 for i in 0..4 {observed_ticks[i]=0}
                 conversation[0]=0;conversation[1]=0
             }
-            if input&64!=0&&!auto {
+            if input&64!=0&&input&15==0 {
                 let was_ritual=ritual
-                if next>=0 {director_interrupt(mut director,choice,tick)};next=-1;wait=0;ritual=0;suspended_ritual=0
                 let npc=nearby_resident(h,p)
                 let nearest=inspect_near_at(local_seed,local_player(p,sector.x,sector.y))
                 let contextual=manual_activity(terrain,p,tick)
-                if was_ritual==8||was_ritual==10 {
-                    // F again dismisses the current activity.
-                }else if toy.active>0||toy_near(toy,p) {
-                    toy=toy_toggle(toy,p)
-                }else if npc>=0 {
-                    speaker=npc;line=conversation[npc.to_u64()]%3;conversation[npc.to_u64()]+=1;dialogue_ticks=600
-                    if remember(realm,sector,3,npc)<0 {unavailable=true}
-                }else if contextual!=0 {
-                    ritual=contextual;activity=contextual;wait=activity_pause(contextual)
-                    director.episode+=1
-                    p=Player{x:p.x,y:p.y}
-                }else if nearest>=0 {
-                    if remember(realm,sector,1,nearest)<0 {unavailable=true}
-                    discovered=mark(discovered,nearest,6);observation=nearest;display_ticks=360
+                let has_interaction=was_ritual==8||was_ritual==10||toy.active>0||toy_near(toy,p)||npc>=0||contextual!=0||nearest>=0
+                if has_interaction {
+                    // Explicit interaction always takes precedence over a
+                    // committed auto route. Invalid F leaves auto untouched.
+                    if next>=0 {director_interrupt(mut director,choice,tick)}
+                    auto=false;next=-1;wait=0;ritual=0;suspended_ritual=0
+                    if was_ritual==8||was_ritual==10 {
+                        Native.activity_hint(7)
+                    }else if toy.active>0 {
+                        toy=toy_toggle(toy,p)
+                    }else if contextual!=0 {
+                        ritual=contextual;activity=contextual;wait=activity_pause(contextual)
+                        director.episode+=1
+                        p=Player{x:p.x,y:p.y}
+                        Native.activity_hint(if contextual==8 {5}else {6})
+                    }else if toy_near(toy,p) {
+                        toy=toy_toggle(toy,p)
+                    }else if npc>=0 {
+                        speaker=npc;line=conversation[npc.to_u64()]%3;conversation[npc.to_u64()]+=1;dialogue_ticks=600
+                        if remember(realm,sector,3,npc)<0 {unavailable=true}
+                    }else if nearest>=0 {
+                        if remember(realm,sector,1,nearest)<0 {unavailable=true}
+                        discovered=mark(discovered,nearest,6);observation=nearest;display_ticks=360
+                    }
+                }else {
+                    let at=Point{x:floor_div(p.x,TILE),y:floor_div(p.y,TILE)}
+                    let blocked=activity_site(terrain,at,8)||activity_site(terrain,at,10)
+                    let hint:i32=if blocked {8}else if fishable_realm(seed)&&timber_realm(seed) {1}else if fishable_realm(seed) {2}else if timber_realm(seed) {3}else {4}
+                    Native.activity_hint(hint)
                 }
             }
             let steps=Native.steps().to_i64()

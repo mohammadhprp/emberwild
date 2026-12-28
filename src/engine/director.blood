@@ -73,8 +73,8 @@ fn object_site(t:Terrain,from:Point,kind:i64,world:i64,episode:i64)->Point {
 }
 // The terrain sentinel WATER means different things in different habitats.
 // Actual fishable water: Greenwood river, Amber oasis pools (not its canyon),
-// Rustworks reclaimed canals/reservoir. Frostline lakes remain frozen;
-// underwater, vacuum, cave chasms and sky void are not shoreline fishing.
+// Hollow Glow groundwater pools, and Rustworks reclaimed canals/reservoir.
+// Frostline lakes remain frozen; submerged reef, vacuum and sky void are not shoreline fishing.
 // Actual wood: Greenwood canopy, Frostline pines, Cloud island tree groves.
 fn wooded_site(t:Terrain,at:Point)->bool {
     let trees:i64=0
@@ -84,7 +84,7 @@ fn wooded_site(t:Terrain,at:Point)->bool {
     trees>=4
 }
 fn fishable_realm(world:i64)->bool {
-    let r=realm_of(world);r==0||r==3||r==7
+    let r=realm_of(world);r==0||r==3||r==5||r==7
 }
 fn timber_realm(world:i64)->bool {
     let r=realm_of(world);r==0||r==4||r==6
