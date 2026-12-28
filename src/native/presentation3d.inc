@@ -76,8 +76,8 @@ static void ui_info_panel(void){
     ui_text_paint(x,y,realm_title,2,0xf5ebda);char when[32];title_case(when,sizeof when,time_label());snprintf(s,sizeof s,"%s   ·   Sector %d, %d",when,sector_x,sector_y);ui_text_paint(x,y+21,s,1,p->ui_muted);
     const char *mode=last_mode?"Autonomous":"Manual";int mw=(int)ui_text_measure(mode,1)+14;rounded_ui(x+320-mw,y+5,mw,14,7,0x556b5e,170);ui_text_paint(x+327-mw,y+8,mode,1,0xe6eacb);
     detail_card(x,y+40,155,"WEATHER",weather_title,p->accent);detail_card(x+165,y+40,155,"HABITAT",plant_growth>70?"Flourishing":plant_growth>45?"Growing":"Resting",p->ui);
-    static const char *activities[]={"Playful detour","Visiting a neighbor","Watching the habitat","Traveling onward","Taking a refreshment","Tending the habitat","Resting quietly","Seeking shelter"};
-    ui_text_paint(x,y+85,"WANDERING",1,p->ui_muted);ui_text_paint(x+82,y+85,last_mode?activities[clamp(current_activity,0,7)]:"At your own pace",1,p->ui);
+    static const char *activities[]={"Playful detour","Visiting a neighbor","Watching the habitat","Traveling onward","Taking a refreshment","Tending the habitat","Resting quietly","Seeking shelter","By the fire","Chopping firewood","Fishing","Playing with a neighbor","Watching the world"};
+    ui_text_paint(x,y+85,"WANDERING",1,p->ui_muted);ui_text_paint(x+82,y+85,last_mode?activities[clamp(current_activity,0,12)]:"At your own pace",1,p->ui);
     ui_text_paint(x,y+101,"NEARBY PLAY",1,p->ui_muted);snprintf(s,sizeof s,"%s  ·  %s",toy_title,toy_active?"Active":"First clearing");ui_text_paint(x+82,y+101,s,1,p->ui);
     if(save_unavailable)ui_text_paint(x,y+120,"Session only — save unavailable",1,p->accent2);
     ui_button3(x,y+136,320,17,"Open field journal",false,true);

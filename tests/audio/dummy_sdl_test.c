@@ -10,9 +10,13 @@ int main(int argc,char **argv){
     assert(init_at(argv[1]));
     int env_count=0,radio_count=0;
     for(int i=0;i<WORLDS;i++)env_count+=realms[i].pcm!=NULL;
-    for(int i=0;i<STATIONS;i++)radio_count+=radios[i].pcm!=NULL;
+    for(int i=0;i<STATIONS;i++)radio_count+=radio_available(i);
     printf("Loaded %d realm beds, %d radio tracks, discovery %d, %.2f MiB PCM\n",env_count,radio_count,event.pcm!=NULL,total_bytes/1048576.0);
     assert(env_count==WORLDS && radio_count==STATIONS && event.pcm!=NULL);
+    assert(total_bytes<32*1024*1024);
+    for(int i=0;i<STATIONS;i++)assert(radios[i].pcm==NULL&&radios[i].io);
+    for(int i=0;i<STATIONS;i++){int before=ew_audio_music_station();ew_audio_cycle_station();assert(before!=ew_audio_music_station());assert(ew_audio_music_title()[0]);}
+    int before=station;radios[station].position=radios[station].frames-1;radios[station].gain=1.f;float end[2];mix(end,1);assert(station!=before);
     float p[BLOCK*2]; double energy=0;
     for(int i=0;i<60;i++){
         ew_audio_update(i/8%8,0.5f,i==15,i%8==0);

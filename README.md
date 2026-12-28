@@ -9,9 +9,9 @@ A peaceful native voxel world to explore or simply watch. An expressive orange g
 ## Play
 
 - Eight seeded worlds with coherent terrain, local wildlife, weather and physical toys.
-- Manual movement or autonomous exploration driven by novelty, local conditions, routines and active braking.
-- Local radio and ambience from credited CC0 recordings; no network or telemetry.
-- A quiet canvas: open **?** for the field guide and settings.
+- Manual movement or autonomous little stories: visit residents, play a board game, tend plants, chop firewood, fish beside actual water, rest by a fire or watch the weather. Auto remembers its route and occasions when paused.
+- Seven locally streamed radio recordings and realm ambience from credited CC0 sources; no network or telemetry.
+- A quiet canvas: starts in an ordinary display-filling window; open **?** for the guide, audio settings and optional fullscreen.
 
 ![Actual Frostline gameplay](assets/gameplay.jpg)
 

@@ -39,6 +39,8 @@ static int current_activity=0,regions_seen=1;static bool save_unavailable=false;
 static bool explore_seen=false,sector_atlas=false;
 static int weather_kind=0,weather_power=0,plant_growth=50;
 static int routine_kind=0,routine_remaining=0,ground_moisture=0,routine_visits=0;
+static int routine_counts[13],first_routine=0,conversation_count=0,last_routine_episode=-1,weather_transitions=0,weather_mask=0,day_mask=0;
+static bool capture_fast=false,capture_exit=false,maximize_test=false;
 static int capture_ritual=0;static bool captured_ritual=false;
 static int toy_world_x=INT32_MIN,toy_world_y=INT32_MIN,toy_active=0,toy_phase=0;
 static int toy_uses=0,encounters=0;
@@ -1293,8 +1295,12 @@ static void world_grade(void){
     int n=night_amount();
     if(realm==0||realm==3||realm==4||realm==6||realm==7){
         int dusk=imax(0,35-abs(day_phase-500)/3),dawn=imax(0,28-imin(day_phase,1000-day_phase)/3);
-        if(dawn)recta(0,0,W,H,realm==4?0xcfb5a6:0xf6c088,(uint8_t)dawn);
-        if(dusk)recta(0,0,W,H,realm==4?0x8b7dba:0xb16a64,(uint8_t)dusk);
+        // Soft gradient in the actual scene, not a HUD. A warm horizon at
+        // sunrise and violet evening fade across the seeded daylight cycle.
+        if(dawn||dusk){for(int band=0;band<12;band++){int yy=band*H/12,end=(band+1)*H/12;int glow=(12-band)*3;
+            if(dawn)recta(0,yy,W,end-yy,realm==4?0xf3c2a3:0xffc586,(uint8_t)clamp(dawn+glow*dawn/45,0,75));
+            if(dusk)recta(0,yy,W,end-yy,realm==4?0xba80aa:0xc26f93,(uint8_t)clamp(dusk+glow*dusk/50,0,75));}}
+
         if(n)recta(0,0,W,H,realm==4?0x3f5c89:0x202c52,(uint8_t)n);
     }else if(realm==1){
         for(int y=H/4;y<H;y+=H/4)recta(0,y,W,H/4,0x142e4b,(uint8_t)(8+y*21/H));
@@ -1450,7 +1456,7 @@ static void settings_panel(void){
         text(x,y+47,"All sound",1,p->ui);ui_button(x+176,y+42,144,17,ew_audio_muted()?"Muted":"On",!ew_audio_muted(),true);
         text(x,y+68,"Environment",1,p->ui);ui_button(x+176,y+63,144,17,ew_audio_ambient_muted()?"Off":"On",!ew_audio_ambient_muted(),true);
         text(x,y+89,"Radio",1,p->ui);ui_button(x+176,y+84,144,17,ew_audio_music_muted()?"Off":"On",!ew_audio_music_muted(),true);
-        text(x,y+110,"Station",1,p->ui);ui_button(x+176,y+105,144,17,ew_audio_music_station()==0?"SOFTLY":"UNTITLED",false,true);
+        text(x,y+110,"Station",1,p->ui);ui_button(x+176,y+105,144,17,ew_audio_music_title(),false,true);
         snprintf(s,sizeof s,"Mix %d%%",(int)(ew_audio_volume()*100+.5f));text(x,y+131,s,1,p->ui);
         ui_button(x+176,y+126,36,17,"-",false,true);recta(x+216,y+132,64,5,p->rock_dark,240);rect(x+216,y+132,(int)(64*ew_audio_volume()),5,p->accent);
         ui_button(x+284,y+126,36,17,"+",false,true);
@@ -1527,6 +1533,7 @@ static bool metrics_only=false;
 static int metrics_goal_x=0,metrics_goal_y=0,metrics_arrivals=0,metrics_failures=0,metrics_replans=0;
 void ew_director_stats(int arrivals,int failures,int replans){metrics_arrivals=arrivals;metrics_failures=failures;metrics_replans=replans;}
 static bool replay_auto=false,auto_sent=false,bench=false,replay_interact=false,interact_sent=false,replay_toy=false;
+static int replay_toggle_every=0;
 static const char *capture_path=NULL;
 static double draw_ms=0,max_draw_ms=0;
 static int env_int(const char *name,int fallback,int least,int most){
@@ -1537,18 +1544,32 @@ static int env_int(const char *name,int fallback,int least,int most){
 int ew_init(void){
     replay_frames=env_int("EW_FRAMES",0,1,100000);metrics_only=replay_frames&&env_int("EW_METRICS",0,0,1)==1;outfits_enabled=replay_frames?env_int("EW_OUTFIT",1,0,1)!=0:true;view_turn=replay_frames?env_int("EW_VIEW",0,0,3):0;requested_zoom=replay_frames?env_int("EW_ZOOM",185,115,245)/100.f:1.85f;
     replay_realm=env_int("EW_REALM",-1,0,7);
-    replay_auto=env_int("EW_AUTO",0,0,1)==1;auto_sent=false;
+    replay_auto=env_int("EW_AUTO",0,0,1)==1;auto_sent=false;replay_toggle_every=replay_frames?env_int("EW_TOGGLE_EVERY",0,600,60000):0;
     replay_interact=env_int("EW_INTERACT",0,0,1)==1;replay_toy=env_int("EW_TOY",0,0,1)==1;interact_sent=false;
     journal_open=false;menu_open=false;menu_tab=0;movement_latched=false;
     bench=env_int("EW_BENCH",0,0,1)==1;
-    capture_path=SDL_getenv("EW_SCREENSHOT");capture_ritual=replay_frames?env_int("EW_CAPTURE_ROUTINE",0,4,7):0;captured_ritual=false;
+    capture_path=SDL_getenv("EW_SCREENSHOT");capture_fast=replay_frames&&env_int("EW_CAPTURE_FAST",0,0,1)==1;capture_exit=replay_frames&&env_int("EW_CAPTURE_EXIT",0,0,1)==1;capture_ritual=replay_frames?env_int("EW_CAPTURE_ROUTINE",0,4,12):0;captured_ritual=false;
     if(capture_path&&*capture_path&&!replay_frames)replay_frames=180;
     if(!SDL_Init(SDL_INIT_VIDEO|SDL_INIT_EVENTS)){SDL_Log("Emberwild SDL init failed: %s",SDL_GetError());return 1;}
     SDL_WindowFlags flags=SDL_WINDOW_RESIZABLE|SDL_WINDOW_HIGH_PIXEL_DENSITY;
-    if(replay_frames)flags|=SDL_WINDOW_HIDDEN;
+    maximize_test=replay_frames&&env_int("EW_MAXIMIZE_TEST",0,0,1)==1;
+    if(replay_frames&&!maximize_test)flags|=SDL_WINDOW_HIDDEN;
     window=SDL_CreateWindow("Emberwild 3D",BASE_W*2,BASE_H*2,flags);
     if(!window){SDL_Log("Emberwild window failed: %s",SDL_GetError());SDL_Quit();return 1;}
     SDL_SetWindowMinimumSize(window,BASE_W,BASE_H);
+    if(!replay_frames||maximize_test){
+        // Cocoa's zoom/maximize can leave the original aspect ratio. Fit the
+        // ordinary resizable window explicitly to the usable display bounds,
+        // retaining the real title bar, menu bar and Dock, not a fullscreen space.
+        SDL_Rect usable={0};int top=0,left=0,bottom=0,right=0;
+        SDL_SyncWindow(window);SDL_GetWindowBordersSize(window,&top,&left,&bottom,&right);
+        if(SDL_GetDisplayUsableBounds(SDL_GetDisplayForWindow(window),&usable)){
+            SDL_SetWindowPosition(window,usable.x+left,usable.y+top);
+            SDL_SetWindowSize(window,imax(BASE_W,usable.w-left-right),imax(BASE_H,usable.h-top-bottom));
+            SDL_SyncWindow(window);
+        }
+        if(maximize_test){SDL_Delay(150);SDL_PumpEvents();SDL_SyncWindow(window);int ww=0,wh=0,wx=0,wy=0;SDL_GetWindowSize(window,&ww,&wh);SDL_GetWindowPosition(window,&wx,&wy);fprintf(stderr,"MAXIMIZED_TEST size=%dx%d usable=%dx%d borders=%d,%d,%d,%d position=%d,%d fullscreen=%d\n",ww,wh,usable.w,usable.h,top,left,bottom,right,wx,wy,!!(SDL_GetWindowFlags(window)&SDL_WINDOW_FULLSCREEN));}
+    }
     if(replay_frames){int rw=env_int("EW_WIDTH",0,480,4000),rh=env_int("EW_HEIGHT",0,270,2400);if(rw&&rh)SDL_SetWindowSize(window,rw,rh);}
     renderer=SDL_CreateRenderer(window,NULL);
     if(!renderer){SDL_Log("Emberwild renderer failed: %s",SDL_GetError());SDL_DestroyWindow(window);window=NULL;SDL_Quit();return 1;}
@@ -1566,7 +1587,7 @@ int ew_init(void){
     memset(animals,0,sizeof animals);memset(residents,0,sizeof residents);memset(tiles,GROUND,sizeof tiles);memset(landmark_meta,0,sizeof landmark_meta);
     p=&palettes[0];realm=0;face=0;draw_ms=0;max_draw_ms=0;
     day_phase=250;context_seen=false;discovery_pulse=false;transition_pulse=false;sound_muted=false;
-    origin_x=origin_y=sector_x=sector_y=0;explore_seen=false;toy_active=0;toy_uses=encounters=0;routine_kind=routine_remaining=ground_moisture=routine_visits=0;
+    origin_x=origin_y=sector_x=sector_y=0;explore_seen=false;toy_active=0;toy_uses=encounters=0;routine_kind=routine_remaining=ground_moisture=routine_visits=first_routine=conversation_count=0;memset(routine_counts,0,sizeof routine_counts);last_routine_episode=-1;weather_transitions=weather_mask=day_mask=0;
 #ifdef EMBERWILD_AUDIO
     dummy_audio_replay=replay_frames&&env_int("EW_AUDIO_TEST",0,0,1)==1;
     if(dummy_audio_replay){
@@ -1614,15 +1635,15 @@ void ew_region(int ox,int oy){
 void ew_explore(int sx,int sy,int activity,int storage,int regions,int goal_x,int goal_y){
     metrics_goal_x=goal_x;metrics_goal_y=goal_y;
     if(sx!=sector_x||sy!=sector_y||!context_seen||!explore_seen){sector_atlas=false;int bx=sx*MAP,by=sy*MAP;for(int y=by;y<by+MAP&&!sector_atlas;y++)for(int x=bx;x<bx+MAP;x++)if(landmark_metadata(x,y)&16){sector_atlas=true;break;}}
-    sector_x=sx;sector_y=sy;current_activity=clamp(activity,0,7);save_unavailable=storage!=0;regions_seen=imax(1,regions);explore_seen=true;
+    sector_x=sx;sector_y=sy;current_activity=clamp(activity,0,12);save_unavailable=storage!=0;regions_seen=imax(1,regions);explore_seen=true;
 }
 int ew_start_tick(void){return replay_frames?env_int("EW_START_TICK",0,0,432000):0;}
-void ew_routine(int kind,int remaining,int wetness){
-    if(kind>=4&&kind<=7&&routine_kind!=kind)routine_visits++;
-    routine_kind=kind>=4&&kind<=7?kind:0;routine_remaining=imax(0,remaining);ground_moisture=clamp(wetness,0,100);
+void ew_routine(int kind,int remaining,int wetness,int episode){
+    if(kind>=4&&kind<=12&&last_routine_episode!=episode){last_routine_episode=episode;routine_visits++;routine_counts[kind]++;if(!first_routine)first_routine=kind;}
+    routine_kind=kind>=4&&kind<=12?kind:0;routine_remaining=imax(0,remaining);ground_moisture=clamp(wetness,0,100);
 }
 void ew_life(int weather,int strength,int growth,int x,int y,int active,int phase){
-    weather_kind=clamp(weather,0,3);weather_power=clamp(strength,0,100);plant_growth=clamp(growth,0,100);
+    if(weather_mask&&weather_kind!=clamp(weather,0,3))weather_transitions++;weather_kind=clamp(weather,0,3);weather_mask|=1<<weather_kind;weather_power=clamp(strength,0,100);plant_growth=clamp(growth,0,100);
     if(active>0&&toy_active<=0){toy_uses++;discovery_pulse=true;}
     toy_world_x=x;toy_world_y=y;toy_active=imax(0,active);toy_phase=imax(0,phase);
 }
@@ -1642,7 +1663,7 @@ void ew_animal_state(int id,int state){
     if(id>=0&&id<ACTORS)animals[id].state=clamp(state,0,3);
 }
 void ew_context(int phase,int discovered,int wildlife,int observed,int close,int action){
-    day_phase=clamp(phase,0,999);
+    day_phase=clamp(phase,0,999);day_mask|=1<<(day_phase/250);
     discovered&=63;wildlife&=15;
     if(context_seen && observed>=0 && observation<0)encounters++;
     discovered_mask=discovered;wildlife_mask=wildlife;
@@ -1655,7 +1676,7 @@ void ew_npc(int id,int x,int y,int state){
     residents[id]=(Actor){x,y,0,1,clamp(state,0,2),true};
 }
 void ew_dialogue(int npc,int line,int closest){
-    if(npc>=0&&dialogue_npc<0)encounters++;
+    if(npc>=0&&dialogue_npc<0){encounters++;conversation_count++;}
     dialogue_npc=clamp(npc,-1,1);dialogue_line=clamp(line,0,2);near_npc=clamp(closest,-1,1);
 }
 static int camera_controls(int bits,int turn){
@@ -1666,7 +1687,7 @@ static int camera_controls(int bits,int turn){
 }
 int ew_poll(void){
     int bits=0;
-    if(replay_frames&&frame_count>=replay_frames)return -1;
+    if(replay_frames&&(frame_count>=replay_frames||(capture_exit&&captured_ritual)))return -1;
     update_viewport();
     SDL_Event ev;
     bool captured=menu_open||journal_open;
@@ -1730,6 +1751,7 @@ int ew_poll(void){
 #endif
         if(replay_realm>=0&&realm!=replay_realm)bits|=32;
         else if(replay_auto&&!auto_sent){bits|=16;auto_sent=true;}
+        else if(replay_auto&&replay_toggle_every&&frame_count>=replay_toggle_every&&(frame_count%replay_toggle_every==0||frame_count%replay_toggle_every==120))bits|=16;
         if(replay_toy&&!replay_auto&&(replay_realm<0||realm==replay_realm)&&toy_world_x!=INT32_MIN&&toy_world_y!=INT32_MIN){
             long long dx=(long long)toy_world_x-last_player_x,dy=(long long)toy_world_y-last_player_y;
             if(!interact_sent&&llabs(dx)+llabs(dy)<6000){bits|=64;interact_sent=true;}

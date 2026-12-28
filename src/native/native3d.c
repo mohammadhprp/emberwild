@@ -265,6 +265,8 @@ static void terrain3(int tx,int ty,int kind){
         for(int i=0;i<4;i++)box3(x+2+i*4,y+8,.28f,3.8f,15.8f,.55f,i%2?p->bridge:p->bridge_hi);
     }
 }
+static int winter_tree_count=0,winter_tree_peak=0;
+static bool winter_festivity(void){return realm==4&&(weather_kind==1||weather_kind==2)&&weather_power>24;}
 static void plant3(float x,float y,int tx,int ty){
     unsigned h=hash(tx,ty,552);float f=.82f+(h%5)*.095f;
     float fx=(h%2)?1.f:0.f,fy=(h%2)?0.f:1.f;
@@ -278,6 +280,20 @@ static void plant3(float x,float y,int tx,int ty){
     else if(realm==6){kind=ART_CANOPY;paint=(ArtPaint){0xb1cc91,0x7d9e7e,0x8c9576,0xe4e9b0};c=.88f*f;depth=.83f*f;}
     else {kind=ART_GEAR;paint=(ArtPaint){0xc4a36a,0xe4bf7c,0x796f54,0xead6a1};c=1.12f*f;depth=.9f*f;}
     art_draw(kind,x,y,0,c,depth,fx,fy,paint,false,0);
+    // Frostline's festivities are an in-world weather detail only: sparse
+    // ornamented evergreens under active snow, not a year-round theme.
+    if(winter_festivity()&&h%13==0){
+        winter_tree_count++;
+        float z=25*c;
+        art_draw(ART_STAR,x,y,z,.63f,.45f,0,1,(ArtPaint){0xf0c165,0xe5a74e,0xa97d42,0xffedb4},false,0);
+        for(int level=0;level<3;level++){
+            float r=(5.0f-level*.85f)*f,zz=(9.0f+level*4.0f)*f;
+            for(int j=0;j<4;j++){
+                float angle=(j+.2f*level)*1.5707963f;Color ornament=((j+level)%3==0)?0xb75e55:((j+level)%3==1)?0xf0c66b:0x83b3a2;
+                box3(x+cosf(angle)*r,y+sinf(angle)*r,zz,1.15f,1.15f,1.15f,ornament);
+            }
+        }
+    }
     // Tiny grounded habitat accents next to a selected mature plant. These
     // visually belong to the same tree/coral patch, not arbitrary junk.
     if((h%5==1||(ground_moisture>50&&h%7==0))&&realm==0)art_draw(ART_MUSHROOM,x+5,y+4,0,.29f,.30f,0,1,(ArtPaint){0xcb7650,0x9b5140,0xe3cf9b,0xf0b77b},false,0);
@@ -399,6 +415,7 @@ static void toy3(float x,float y){
 // A real ritual is emitted only while the Blood explorer has arrived and is
 // dwelling. One little prop set, not a HUD or collectible. Suit environments
 // receive sealed equipment; no liquid cup or fire in vacuum or undersea.
+#include "campfire.inc"
 static void routine3(float x,float y){
     if(!routine_kind||routine_remaining<=0)return;
     float fx,fy;facing_art(&fx,&fy);float lx=fy,ly=-fx;
@@ -421,6 +438,47 @@ static void routine3(float x,float y){
         art_draw(realm==1?ART_CORAL:ART_FLOWER,px,py,2.8f,growth,.37f,fx,fy,(ArtPaint){p->plant_hi,p->accent2,p->plant,p->grass_light},false,0);
         float drip=(frame_tick%40)/40.f;
         for(int i=0;i<3;i++){float q=fmodf(drip+i*.23f,1.f);box3(px+lx*(1-q)*3,py+ly*(1-q)*3,3.0f+q*4,.45f,.45f,.45f,sealed?0xd4f2dc:0x8dcce1);}
+    }else if(routine_kind==9){
+        // Chop a fallen log next to an actual tree. The tree stays part of
+        // the living terrain; only the local firewood prop is being split.
+        float dx=0,dy=0;int tx=floor_div((int)floorf(x),TILE),ty=floor_div((int)floorf(y),TILE);
+        if(tile_at(tx-1,ty)==TREE)dx=-1;else if(tile_at(tx+1,ty)==TREE)dx=1;else if(tile_at(tx,ty-1)==TREE)dy=-1;else if(tile_at(tx,ty+1)==TREE)dy=1;
+        if(dx==0&&dy==0){dx=lx;dy=ly;}
+        float ax=x+dx*7+fx*7,ay=y+dy*7+fy*7;
+        box3(ax,ay,0,6.3f,5.6f,2.4f,0x81583c);box3(ax,ay,2.4f,5.5f,5.0f,.9f,0xc7a46f);
+        for(int i=0;i<3;i++)box3(ax+ly*(i-1)*2,ay-lx*(i-1)*2,.2f,1.6f,2.6f,1.6f,0x9f7950);
+        float swing=(sinf(frame_tick*.095f)+1)*.5f;
+        float hx=ax-dx*2,hy=ay-dy*2,hz=5+swing*10;
+        for(int i=0;i<5;i++)box3(hx-dx*i*.65f,hy-dy*i*.65f,hz+i*swing*.34f,.65f,.65f,.8f,0xb48a5d);
+        box3(hx,hy,hz-.2f,2.6f,2.0f,1.2f,0xb5c1c1);
+        if(swing<.08f)for(int i=0;i<3;i++)box3(ax+lx*(i-1)*2,ay+ly*(i-1)*2,2.9f+i*.45f,.45f,.45f,.5f,0xe6c08a);
+    }else if(routine_kind==10){
+        // The rod reaches a real neighboring water tile, never a fake pond.
+        float dx=0,dy=0;int tx=floor_div((int)floorf(x),TILE),ty=floor_div((int)floorf(y),TILE);
+        if(tile_at(tx-1,ty)==WATER)dx=-1;else if(tile_at(tx+1,ty)==WATER)dx=1;else if(tile_at(tx,ty-1)==WATER)dy=-1;else if(tile_at(tx,ty+1)==WATER)dy=1;
+        if(dx!=0||dy!=0){
+            float wx=x+dx*15,wy=y+dy*15,bob=sinf(frame_tick*.055f)*.40f;
+            box3(x-dx*2,y-dy*2,0,4.8f,4.8f,1.2f,p->bridge_hi);
+            float rx=x+lx*5+fx*2,ry=y+ly*5+fy*2;
+            float tipx=wx-dx*2,tipy=wy-dy*2;
+            for(int i=0;i<18;i++){float q=i/17.f;box3(rx+(tipx-rx)*q,ry+(tipy-ry)*q,7+q*15,.53f,.53f,.85f,0xd9bb8f);}
+            for(int i=0;i<25;i++){float q=i/24.f;box3(tipx+(wx-tipx)*q,tipy+(wy-tipy)*q,22-q*24,.21f,.21f,1.05f,0xd9d8ca);}
+            float waterz=realm==4?-.10f:-2.35f;box3(wx,wy,waterz+bob,1.9f,1.9f,1.15f,0xe9814c);
+            float rr=1+(frame_tick%100)/100.f*3;plane3(wx-rr/2,wy-rr/2,waterz-.02f,rr,.26f,p->water_hi);
+            plane3(wx-rr/2,wy+rr/2,waterz-.02f,rr,.26f,p->water_hi);
+            if(realm==4)plane3(wx-2,wy-2,-.07f,4,4,p->water);
+        }
+    }else if(routine_kind==11){
+        // A miniature board game during actual nearby resident contact. The
+        // partner is a real simulated NPC; turns animate without a score.
+        float bx=x+fx*12+lx*3,by=y+fy*12+ly*3;
+        box3(bx,by,0,8,8,3.0f,p->bridge_dark);
+        for(int a=0;a<4;a++)for(int b=0;b<4;b++)plane3(bx-4+a*2.0f,by-4+b*2.0f,3.02f,2.0f,2.0f,(a+b)%2?0xe3cba2:0x8d775e);
+        for(int i=0;i<4;i++){int turn=(frame_tick/120+i)%3;box3(bx-3.0f+i*1.9f,by-2.4f+turn*.85f,3.05f,1.25f,1.25f,.9f,i%2?0x7ca9a7:0xdf8744);}
+    }else if(routine_kind==12){
+        // A quiet seat and lantern: unhurried observation of the actual scene.
+        box3(px,py,0,6.7f,4.5f,.8f,p->bridge_dark);box3(px,py,.8f,6.7f,4.5f,.65f,p->bridge_hi);
+        box3(x+lx*11,y+ly*11,0,2.3f,2.3f,2.2f,p->rock_dark);box3(x+lx*11,y+ly*11,2.2f,1.6f,1.6f,1.4f,0xefcb83);
     }else{
         // Rest spot beside the selected shelter/landmark. Warm lantern instead
         // of campfire in reef/space/clouds; contained brazier on safe land.
@@ -434,17 +492,16 @@ static void routine3(float x,float y){
             box3(sx+fx*4,sy+fy*4,0,.8f,.8f,8.0f,p->bridge_dark);
             box3(sx+fx*2,sy+fy*2,8,7.5f,6.5f,.8f,realm==4?0xe1e9e9:p->bridge_hi);
         }
-        float bx=x+lx*13,by=y+ly*13;
-        box3(bx,by,0,3.8f,3.8f,1.5f,p->rock_dark);
-        bool fire=routine_kind==6&&(realm==0||realm==3||realm==4)&&ground_moisture<50;
-        if(fire){box3(bx,by,1.5f,2.8f,2.8f,1.4f,0xd86b3d);box3(bx,by,2.9f,1.6f,1.6f,1.0f+.7f*sinf(frame_tick*.11f),0xffd36a);}
-        else {box3(bx,by,1.5f,2.6f,2.6f,2.5f,0xe9ce87);box3(bx,by,4,2.9f,2.9f,.45f,p->rock_hi);}
+        float bx=x+lx*11+fx*5,by=y+ly*11+fy*5;
+        bool fire=(routine_kind==6||routine_kind==8)&&(realm==0||realm==3||realm==4)&&ground_moisture<50;
+        if(fire)campfire3(bx+lx*3,by+ly*3);
+        else {box3(bx,by,0,5.8f,5.8f,1.5f,p->rock_dark);box3(bx,by,1.5f,2.6f,2.6f,2.5f,0xe9ce87);box3(bx,by,4,2.9f,2.9f,.45f,p->rock_hi);}
     }
 }
 static void render_scene3d(double wx,double wy,int vx,int vy){
     const size_t n=(size_t)raster_w*raster_h;Color clear=p->grass_dark;
     for(size_t i=0;i<n;i++){pixels3[i]=0xff000000u|clear;depth3[i]=-FLT_MAX;}
-    triangles3=0;
+    triangles3=0;winter_tree_count=0;fire_light.active=false;
     scene_zoom+=(requested_zoom-scene_zoom)*.18f;
     const float halfpi=1.570796327f,twopi=6.283185307f;
     if(!camera_ready){focus_x=wx;focus_y=wy;camera_angle=view_turn*halfpi;camera_ready=true;}
@@ -482,7 +539,8 @@ static void render_scene3d(double wx,double wy,int vx,int vy){
     for(int i=0;i<NPCS;i++)if(residents[i].valid){float xx=residents[i].px/256.f,yy=residents[i].py/256.f;if(visible3(xx,yy,35))family_ghost(xx,yy,0,i%2,false,residents[i].state==0?60:0,0);}
     routine3((float)wx,(float)wy);
     family_ghost((float)wx,(float)wy,toy_active&&realm!=5?2.3f:0,0,true,vx,vy);
-    if(triangles3>peak_triangles3)peak_triangles3=triangles3;
+    campfire_illuminate();
+    if(triangles3>peak_triangles3)peak_triangles3=triangles3;if(winter_tree_count>winter_tree_peak)winter_tree_peak=winter_tree_count;
 }
 #include "presentation3d.inc"
 // Replay-only aggregate trajectory counters; no live profile, no logging of
@@ -511,6 +569,7 @@ static void record_trajectory(int x,int y,int mode,int tick){
 }
 void ew_draw(int x,int y,int vx,int vy,int mode,int goal,int visits,int tick){
     if(!renderer)return;
+    if(capture_fast&&capture_ritual&&routine_kind!=capture_ritual){frame_tick=tick;last_player_x=x;last_player_y=y;frame_count++;return;}
     if(metrics_only){frame_tick=tick;last_player_x=x;last_player_y=y;record_trajectory(x,y,mode,tick);frame_count++;return;}
     update_viewport();uint64_t start=SDL_GetPerformanceCounter();frame_tick=tick;last_player_x=x;last_player_y=y;
     last_color=0xffffffffu;last_alpha=0;drawcolor(p->grass_dark,255);SDL_RenderClear(renderer);
@@ -529,9 +588,9 @@ void ew_draw(int x,int y,int vx,int vy,int mode,int goal,int visits,int tick){
             // Sparse atmosphere, physically distinct from precipitation.
             for(int i=0;i<W/42+1;i++){
                 bool liquid=(realm==0||realm==5||realm==7)&&weather_kind==1;
-                int xx=posmod(i*89+frame_tick/(liquid?8:4),W),yy=posmod(i*131+frame_tick/(liquid?3:12),H);
+                int drift=(int)(18*sinf(frame_tick*.004f+i*.23f));int xx=posmod(i*89+frame_tick/(liquid?8:4)+drift,W),yy=posmod(i*131+frame_tick/(liquid?3:12),H);
                 uint8_t alpha=(uint8_t)(weather_power*.62f);
-                if(realm==4)recta(xx,yy,2,2,0xf0f6ff,alpha);
+                if(realm==4){int snow=(i%3==0)?2:1;recta(xx,yy,snow,snow,0xf0f6ff,alpha);if(i%4==0)recta(posmod(xx+37,W),posmod(yy+51,H),1,1,0xdeebf6,(uint8_t)(alpha*.5f));}
                 else if(liquid)line_a(xx,yy,xx+2,yy+7,0xb4dae7,alpha);
                 else if(realm==1)line_a(xx,yy,xx+10,yy-1,0xb0e4e9,alpha);
                 else if(realm==2||realm==3)recta(xx,yy,2,1,p->accent2,alpha);
@@ -552,8 +611,8 @@ void ew_draw(int x,int y,int vx,int vy,int mode,int goal,int visits,int tick){
     previous_frame=SDL_GetPerformanceCounter();
 }
 void ew_shutdown(void){
-    if(metrics_only)fprintf(stderr,"TRAJECTORY samples=%d unique=%d revisits=%d transitions=%d reversals=%d stalled=%d longest=%d goal_switches=%d distance=%lld first_frontier_tick=%d regions=%d routines=%d encounters=%d toys=%d arrivals=%d failures=%d replans=%d\n",m_samples,m_unique,m_revisits,m_tile_changes,m_reversals,m_stationary,m_longest,m_goal_switches,m_distance,m_first_frontier,regions_seen,routine_visits,encounters,toy_uses,metrics_arrivals,metrics_failures,metrics_replans);
-    if(bench)fprintf(stderr,"Emberwild 3D: depth-buffer CPU raster %dx%d, peak triangles %d, CPU raster mean %.3f ms max %.3f ms, SDL presents texture\n",raster_w,raster_h,peak_triangles3,raster_frames?raster_ms/raster_frames:0,max_raster_ms);
+    if(metrics_only)fprintf(stderr,"TRAJECTORY first_routine=%d coffee=%d tending=%d rest=%d shelter=%d fire=%d chop=%d fish=%d play=%d watch=%d conversations=%d weather_transitions=%d weather_mask=%d day_mask=%d samples=%d unique=%d revisits=%d transitions=%d reversals=%d stalled=%d longest=%d goal_switches=%d distance=%lld first_frontier_tick=%d regions=%d routines=%d encounters=%d toys=%d arrivals=%d failures=%d replans=%d\n",first_routine,routine_counts[4],routine_counts[5],routine_counts[6],routine_counts[7],routine_counts[8],routine_counts[9],routine_counts[10],routine_counts[11],routine_counts[12],conversation_count,weather_transitions,weather_mask,day_mask,m_samples,m_unique,m_revisits,m_tile_changes,m_reversals,m_stationary,m_longest,m_goal_switches,m_distance,m_first_frontier,regions_seen,routine_visits,encounters,toy_uses,metrics_arrivals,metrics_failures,metrics_replans);
+    if(bench)fprintf(stderr,"Emberwild 3D: depth-buffer CPU raster %dx%d, peak triangles %d, CPU raster mean %.3f ms max %.3f ms, winter_trees_peak=%d, SDL presents texture\n",raster_w,raster_h,peak_triangles3,raster_frames?raster_ms/raster_frames:0,max_raster_ms,winter_tree_peak);
     clear_labels();
     if(scene_texture){SDL_DestroyTexture(scene_texture);scene_texture=NULL;}free(pixels3);free(depth3);pixels3=NULL;depth3=NULL;raster_w=raster_h=0;
     ew_shutdown_legacy();

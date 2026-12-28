@@ -16,6 +16,7 @@ int main(void){
     SDL_setenv_unsafe("SDL_AUDIODRIVER","dummy",1);
     assert(ew_init()==0);assert(sound_ready);
     assert(ew_steps()==2);assert(!menu_open);
+    int saved_realm=realm;realm=4;weather_power=80;weather_kind=1;assert(winter_festivity());weather_kind=2;assert(winter_festivity());weather_kind=0;assert(!winter_festivity());weather_kind=3;assert(!winter_festivity());weather_kind=1;weather_power=20;assert(!winter_festivity());realm=0;weather_power=80;assert(!winter_festivity());realm=saved_realm;weather_kind=weather_power=0;
     assert(camera_controls(2,0)==(2|4));assert(camera_controls(2,1)==(1|4));
     assert(camera_controls(2,2)==(1|8));assert(camera_controls(2,3)==(2|8));
     assert(camera_controls(16|8,0)==(16|2|8));

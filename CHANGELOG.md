@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.3.7 (local development)
+- Crossed sculpted firewood, charred bark and growth rings, glowing embers, organic animated flames, rising sparks and localized depth-aware warmth. Fishing and routine behavior unchanged.
+
+## 0.3.6 (local development)
+- Auto mode resumes an interrupted route or a quiet scene instead of resetting the daily routine. Manual movement still takes over immediately. Seeded side stories, actual nearby fishing and chopping firewood sites, warm fire visits, resident games and conversations broaden the everyday rhythm; no scores or objectives.
+- Subtle sunset/sunrise and moving weather; occasional festive evergreen decorations appear only during active Frostline snow.
+- Seven local CC0 radio recordings with automatic rotation and bounded streaming PCM caches; ambient and music controls retained.
+- Normal startup uses the available display bounds without entering macOS fullscreen. Fullscreen is still optional in the guide.
+
 ## 0.3.5
 - Utility-based autonomous director, bounded recent-goal and spatial memory, committed routes, active braking, novelty-weighted frontier selection and bounded stuck recovery.
 - Direct movement interrupts auto. Added synthetic trajectory comparison and regression tests.

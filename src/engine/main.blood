@@ -19,7 +19,7 @@ extern service Native {
     fn explore(sx:i32,sy:i32,activity:i32,storage:i32,regions:i32,gx:i32,gy:i32) = "ew_explore";
     fn life(weather:i32,strength:i32,growth:i32,toy_x:i32,toy_y:i32,toy_active:i32,toy_phase:i32) = "ew_life";
     fn director_stats(arrivals:i32,failures:i32,replans:i32) = "ew_director_stats";
-    fn routine(kind:i32,remaining:i32,wetness:i32) = "ew_routine";
+    fn routine(kind:i32,remaining:i32,wetness:i32,episode:i32) = "ew_routine";
     fn start_tick()->i32 = "ew_start_tick";
     fn progress_open(seed:i32)->i32 = "ew_progress_open";
     fn progress_marks(realm:i32,sx:i32,sy:i32,kind:i32)->i32 = "ew_progress_marks";
@@ -120,7 +120,7 @@ pub fn main() {
         let path:Vec<Point>=[]
         let next:i64=-1
         let wait:i64=0
-        let ritual:i64=0
+        let ritual:i64=0;let suspended_ritual:i64=0
         let observation:i64=-1;let display_ticks:i64=0
         let speaker:i64=-1;let line:i64=0;let dialogue_ticks:i64=0
         let observed_ticks:Vec<i64>=[0,0,0,0]
@@ -129,8 +129,13 @@ pub fn main() {
         while true {
             let input=Native.poll().to_i64()
             if input<0 {break}
-            if input&16!=0 {auto=!auto;next=-1;wait=0;ritual=0;director=director_new(tick)}
-            if auto&&input&15!=0 {auto=false;next=-1;wait=0;ritual=0}
+            if input&16!=0 {
+                if auto {auto=false;suspended_ritual=ritual;ritual=0}
+                else {auto=true;ritual=suspended_ritual;suspended_ritual=0;if next>=0 {director_commit(mut director,next,tick)}}
+            }
+            if input&15!=0 {
+                if auto||next>=0||wait>0 {if next>=0 {director_interrupt(mut director,choice,tick)};auto=false;next=-1;wait=0;ritual=0;suspended_ritual=0}
+            }
             if input&32!=0 {
                 save_position(realm,p)
                 if Native.progress_flush()==0 {unavailable=true}
@@ -146,13 +151,14 @@ pub fn main() {
                 upload_terrain(terrain,sector,true)
                 if remember(realm,sector,0,0)<0 {unavailable=true}
                 discovered=marks(realm,sector,1);wildlife=marks(realm,sector,2)
-                local_seed=sector_seed(seed,sector.x,sector.y);toy=new_toy(seed,sector);director=director_new(tick);activity=0
-                index=0;target=sector_goal(seed,sector.x,sector.y,index);next=-1;wait=0;ritual=0
+                local_seed=sector_seed(seed,sector.x,sector.y);toy=new_toy(seed,sector);director_travel(mut director,tick);activity=0
+                index=0;target=sector_goal(seed,sector.x,sector.y,index);next=-1;wait=0;ritual=0;suspended_ritual=0
                 observation=-1;display_ticks=0;speaker=-1;dialogue_ticks=0
                 for i in 0..4 {observed_ticks[i]=0}
                 conversation[0]=0;conversation[1]=0
             }
             if input&64!=0&&!auto {
+                if next>=0 {director_interrupt(mut director,choice,tick)};next=-1;wait=0;ritual=0;suspended_ritual=0
                 let npc=nearby_resident(h,p)
                 let nearest=inspect_near_at(local_seed,local_player(p,sector.x,sector.y))
                 if toy.active>0||toy_near(toy,p) {
@@ -176,7 +182,7 @@ pub fn main() {
                     else {
                         if next<0 {
                             choice=director_choose(terrain,director,h,toy,p,sector,tick,neighbor_marks(realm,sector))
-                            activity=choice.activity;target=choice.target;index=choice.site;ritual=0
+                            director_note_choice(mut director,choice);activity=choice.activity;target=choice.target;index=choice.site;ritual=0
                             if activity>=4&&toy.active>0 {toy=toy_toggle(toy,p)}
                             let source=Point{x:floor_div(p.x,TILE),y:floor_div(p.y,TILE)}
                             path=world_route(terrain,source,target)
@@ -190,12 +196,14 @@ pub fn main() {
                                 next=director_waypoint(path,next)
                                 if next>=0&&path[next.to_u64()]==at {next-=1}
                                 if next<0 {
-                                    director_remember(mut director,choice,tick,true)
+                                    let npc=nearby_resident(h,p)
+                                    let social=activity==1||activity==11
+                                    let fulfilled=!social||npc>=0
+                                    director_remember(mut director,choice,tick,fulfilled)
                                     if activity==0 {toy=toy_toggle(toy,p)}
                                     if index>=0 {if remember(realm,sector,1,index)<0 {unavailable=true};discovered=mark(discovered,index,6);observation=index;display_ticks=360}
-                                    let npc=nearby_resident(h,p)
-                                    if npc>=0&&activity==1 {speaker=npc;line=conversation[npc.to_u64()]%3;conversation[npc.to_u64()]+=1;dialogue_ticks=600;if remember(realm,sector,3,npc)<0 {unavailable=true}}
-                                    wait=activity_pause(activity);if activity>=4 {ritual=activity}
+                                    if npc>=0&&social {speaker=npc;line=conversation[npc.to_u64()]%3;conversation[npc.to_u64()]+=1;dialogue_ticks=600;if remember(realm,sector,3,npc)<0 {unavailable=true}}
+                                    wait=if fulfilled {activity_pause(activity)}else {120};if fulfilled&&activity>=4 {ritual=activity}
                                 }
                             }
                             if next>=0 {
@@ -215,6 +223,7 @@ pub fn main() {
                     }
                     p=director_motion(terrain,toy,p,at,moving)
                 }else{p=toy_motion(terrain,toy,p,dx,dy)}
+                if ritual==11&&wait>0&&nearby_resident(h,p)<0 {wait=0;ritual=0;speaker=-1;dialogue_ticks=0}
                 if ritual==5&&wait>0&&tick%60==0 {let recovered=tend_nearby(mut h,p);if recovered>0 {display_ticks=0}}
                 toy=toy_step(seed,toy,p)
                 let entered=sector_of(p)
@@ -231,7 +240,7 @@ pub fn main() {
                     local_seed=sector_seed(seed,sector.x,sector.y);toy=new_toy(seed,sector);director_sector(mut director,tick)
                     // A committed frontier leg crosses the seam and continues
                     // until it reaches its interior waypoint. No turn-around.
-                    if !(auto&&next>=0&&contains(terrain,target.x,target.y)) {activity=0;index=0;target=sector_goal(seed,sector.x,sector.y,index);next=-1;wait=0;ritual=0}
+                    if !(auto&&next>=0&&contains(terrain,target.x,target.y)) {activity=0;index=0;target=sector_goal(seed,sector.x,sector.y,index);next=-1;wait=0;ritual=0;suspended_ritual=0}
                     observation=-1;display_ticks=0;speaker=-1;dialogue_ticks=0
                     for i in 0..4 {observed_ticks[i]=0}
                     conversation[0]=0;conversation[1]=0
@@ -262,7 +271,7 @@ pub fn main() {
             Native.context(day_phase(tick).to_i32(),discovered.to_i32(),wildlife.to_i32(),observation.to_i32(),near.to_i32(),action)
             Native.explore(sector.x.to_i32(),sector.y.to_i32(),activity.to_i32(),if unavailable {1}else {0},Native.progress_count(0),center(target.x).to_i32(),center(target.y).to_i32())
             Native.director_stats(director.arrivals.to_i32(),director.failures.to_i32(),director.replans.to_i32())
-            Native.routine(ritual.to_i32(),wait.to_i32(),moisture(seed,tick).to_i32())
+            Native.routine(ritual.to_i32(),wait.to_i32(),moisture(seed,tick).to_i32(),director.episode.to_i32())
             Native.life(weather(seed,tick).to_i32(),weather_strength(tick).to_i32(),growth(seed,tick).to_i32(),toy.x.to_i32(),toy.y.to_i32(),toy.active.to_i32(),toy.phase.to_i32())
             Native.draw(p.x.to_i32(),p.y.to_i32(),p.vx.to_i32(),p.vy.to_i32(),if auto {1}else {0},index.to_i32(),0,tick.to_i32())
         }

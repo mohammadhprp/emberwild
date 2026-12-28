@@ -41,3 +41,44 @@ test "committed route advances monotonically and recovers only after stall" {
     assert !director_stalled(mut d,2,800)
     assert director_stalled(mut d,2,843)
 }
+
+test "autonomous story memory survives interruption and realm travel" {
+    let d=director_new(0)
+    let from=Point{x:6,y:6}
+    let coffee=Choice{target:Point{x:7,y:6},activity:4,site:-1,score:180}
+    let start=director_score(d,coffee,from,0)
+    assert start<0
+    let c=Choice{target:Point{x:12,y:8},activity:11,site:-1,score:118}
+    director_note_choice(mut d,c)
+    director_remember(mut d,c,100,true)
+    assert d.episode==1&&d.last[11]==100&&d.arrivals==1
+    director_interrupt(mut d,coffee,200)
+    assert d.last[4]==200&&d.failures==0&&d.episode==1
+    director_travel(mut d,300)
+    assert d.last[4]==200&&d.last[11]==100&&d.episode==1&&d.arrivals==1
+    assert director_score(d,coffee,from,301)<0
+}
+
+test "firewood and fishing choose actual adjacent terrain instead of invented props" {
+    for i in 0..6 {
+        let seed=47+i.to_i64()
+        let t=stream(blank_terrain(seed),seed,0,0)
+        let from=Point{x:31,y:24}
+        for k in 0..2 {
+            let kind=if k==0 {TREE}else {WATER}
+            let at=object_site(t,from,kind,seed,17)
+            assert at!=from&&world_fits(t,center(at.x),center(at.y))
+            assert terrain_tile(t,at.x-1,at.y)==kind||terrain_tile(t,at.x+1,at.y)==kind||terrain_tile(t,at.x,at.y-1)==kind||terrain_tile(t,at.x,at.y+1)==kind
+        }
+    }
+}
+
+test "seeded weather changes and daylight cycles without resetting story time" {
+    for r in 0..REALMS {
+        let world=47+r*100000
+        let mask:i64=0
+        for i in 0..12 {let t=i.to_i64()*10800;mask=mark(mask,weather(world,t),4);assert weather_strength(t)==0&&weather_strength(t+5400)==100&&weather_strength(t+10799)==0}
+        assert mask!=1&&mask!=2&&mask!=4&&mask!=8
+        assert day_phase(0)==0&&day_phase(10800)==250&&day_phase(21600)==500&&day_phase(32400)==750&&day_phase(43200)==0
+    }
+}

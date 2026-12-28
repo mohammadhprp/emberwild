@@ -16,7 +16,7 @@ args = parser.parse_args()
 args.out.mkdir(parents=True, exist_ok=True)
 manifest = json.loads((ROOT / "PACKED.json").read_text())["assets"]
 sources = {r["file"]: r["asset_sha256"] for r in json.loads((ROOT / "SOURCES.json").read_text())}
-assert len(manifest) == len(sources) == 11
+assert len(manifest) == len(sources) == 16
 
 def digest(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()

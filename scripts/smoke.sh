@@ -20,6 +20,6 @@ grep -Eq 'routines=[1-9][0-9]* ' "$log" || { echo 'No actual routine observed' >
 grep -Eq 'encounters=[1-9][0-9]* ' "$log" || { echo 'No real encounter observed' >&2; exit 1; }
 SDL_AUDIODRIVER=dummy EW_OUTFIT=1 EW_SEED=47 EW_REALM=0 EW_VIEW=0 EW_WIDTH=1000 EW_HEIGHT=700 EW_FRAMES=100 EW_AUTO=0 EW_TOY=0 EW_MENU=3 EW_AUDIO_TEST=1 EW_SCREENSHOT= EW_BENCH=1 "$exe" >"$log" 2>&1
 cat "$log"
-grep -q '8 realm beds, 2 music tracks, discovery 1' "$log"
+grep -q '8 realm beds, 7 music tracks, discovery 1' "$log"
 grep -q 'dummy audio controls' "$log"
 echo 'Signed native smoke: all eight manual toys, autonomous seam and encounter, resized settings/dummy audio passed.'

@@ -44,11 +44,11 @@ cmp "$app/Contents/MacOS/emberwild" "$mounted_app/Contents/MacOS/emberwild"
 python3 - "$mounted_app/Contents/Resources/audio" <<'PY'
 import hashlib,json,pathlib,sys
 root=pathlib.Path(sys.argv[1]); items=json.loads((root/'SOURCES.json').read_text())
-assert len(items)==11
+assert len(items)==16
 for item in items:
     assert hashlib.sha256((root/item['file']).read_bytes()).hexdigest()==item['asset_sha256']
 assert not list(root.rglob('*.flac'))
-print('Verified all 11 exact audio files on the mounted DMG')
+print('Verified all 16 exact audio files on the mounted DMG')
 PY
 EW_FRAMES=240 EW_SEED=47 EW_REALM=0 EW_TOY=1 EW_BENCH=1 "$mounted_app/Contents/MacOS/emberwild" >"$work/smoke.log" 2>&1
 cat "$work/smoke.log"

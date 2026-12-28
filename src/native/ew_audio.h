@@ -15,5 +15,6 @@ void ew_audio_set_music_volume(float volume);
 float ew_audio_music_volume(void);
 void ew_audio_cycle_station(void);
 int ew_audio_music_station(void);
+const char* ew_audio_music_title(void);
 void ew_audio_release(void);
 #endif

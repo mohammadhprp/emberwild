@@ -20,6 +20,8 @@ pub struct Director {
     arrivals:i64
     failures:i64
     replans:i64
+    episode:i64
+    previous:i64
 }
 fn director_new(tick:i64)->Director {
     let targets:Vec<Point>=[];let stamps:Vec<i64>=[];let rejected:Vec<i64>=[]
@@ -27,8 +29,8 @@ fn director_new(tick:i64)->Director {
     let last:Vec<i64>=[]
     for i in 0..24 {targets.push(Point{});stamps.push(-999999);rejected.push(0)}
     for i in 0..64 {positions.push(Point{});position_stamps.push(-999999)}
-    for i in 0..8 {last.push(-999999)}
-    Director{targets:targets,stamps:stamps,rejected:rejected,positions:positions,position_stamps:position_stamps,last:last,cursor:0,position_cursor:0,entered:tick,last_sample:tick-120,progress_at:tick,progress_index:-1,recovery:0,arrivals:0,failures:0,replans:0}
+    for i in 0..13 {last.push(if i==4 {tick-12000}else {tick-3600})}
+    Director{targets:targets,stamps:stamps,rejected:rejected,positions:positions,position_stamps:position_stamps,last:last,cursor:0,position_cursor:0,entered:tick,last_sample:tick-120,progress_at:tick,progress_index:-1,recovery:0,arrivals:0,failures:0,replans:0,episode:0,previous:-1}
 }
 fn point_distance(a:Point,b:Point)->i64 {abs(a.x-b.x)+abs(a.y-b.y)}
 fn director_sample(mut d:Director,p:Player,tick:i64) {
@@ -38,6 +40,37 @@ fn director_sample(mut d:Director,p:Player,tick:i64) {
     d.position_stamps[k]=tick;d.position_cursor=(d.position_cursor+1)%64;d.last_sample=tick
 }
 fn director_sector(mut d:Director,tick:i64) {d.entered=tick}
+// In-session mode handoffs preserve the actor's memory and occasion. A
+// manual interruption is not a failure, but avoids restarting that exact scene.
+fn director_interrupt(mut d:Director,c:Choice,tick:i64) {
+    let k=d.cursor.to_u64();d.targets[k]=c.target;d.stamps[k]=tick;d.rejected[k]=0;d.cursor=(d.cursor+1)%24
+    d.last[c.activity.to_u64()]=tick;d.previous=c.activity
+}
+fn director_travel(mut d:Director,tick:i64) {
+    for i in 0..24 {d.stamps[i]=-999999;d.rejected[i]=0}
+    for i in 0..64 {d.position_stamps[i]=-999999}
+    d.entered=tick;d.last_sample=tick-120;d.recovery=0
+}
+fn director_note_choice(mut d:Director,c:Choice) {d.episode+=1;d.previous=c.activity}
+fn story_bias(world:i64,sector:Point,d:Director,activity:i64)->i64 {
+    hash(world+realm_of(world)*1777,sector.x*31+d.episode*29+activity*11,sector.y*37+d.episode*13)%76-30
+}
+// Find a genuinely walkable site adjacent to a real world object. No invented
+// fishing pond or axe swing in the middle of the path; selection stays bounded.
+fn object_site(t:Terrain,from:Point,kind:i64,world:i64,episode:i64)->Point {
+    let best=from;let score:i64=-999999
+    for ox in 0..29 {
+        for oy in 0..29 {
+            let x=from.x+ox.to_i64()-14;let y=from.y+oy.to_i64()-14
+            let dist=abs(x-from.x)+abs(y-from.y)
+            if dist<2||dist>20||!contains(t,x,y)||!world_fits(t,center(x),center(y)){continue}
+            if terrain_tile(t,x-1,y)!=kind&&terrain_tile(t,x+1,y)!=kind&&terrain_tile(t,x,y-1)!=kind&&terrain_tile(t,x,y+1)!=kind {continue}
+            let value=hash(world+episode*49,x,y)%24-dist*3
+            if value>score {best=Point{x:x,y:y};score=value}
+        }
+    }
+    best
+}
 fn director_remember(mut d:Director,c:Choice,tick:i64,arrived_goal:bool) {
     let k=d.cursor.to_u64();d.targets[k]=c.target;d.stamps[k]=tick;d.rejected[k]=if arrived_goal {0}else {1};d.cursor=(d.cursor+1)%24
     if arrived_goal {d.last[c.activity.to_u64()]=tick;d.arrivals+=1}else {d.failures+=1}
@@ -63,7 +96,9 @@ fn director_score(d:Director,c:Choice,from:Point,tick:i64)->i64 {
     }
     score-=clamp(visits*8,0,96)
     let elapsed=tick-d.last[c.activity.to_u64()]
-    if c.activity!=3&&elapsed<1800 {score-=140}
+    if c.activity!=3&&elapsed<3600 {score-=140}
+    if c.activity==4&&elapsed<18000 {score-=210}
+    if c.activity==d.previous&&c.activity!=3 {score-=90}
     score
 }
 fn best_choice(t:Terrain,d:Director,old:Choice,c:Choice,from:Point,tick:i64)->Choice {
@@ -79,20 +114,40 @@ fn director_choose(t:Terrain,d:Director,h:HabitatCache,toy:Toy,p:Player,sector:P
     let routine_elapsed=tick-d.last[r.to_u64()]
     let desired=if r==5 {tending_target(h,p)}else {curiosity_target(world,sector,r,0,0)}
     if routine_elapsed>=7200 {
-        let urgent=if r==7 {240}else if routine_elapsed>18000 {195}else {140}
-        best=best_choice(t,d,best,Choice{target:desired,activity:r,site:-1,score:urgent},from,tick)
+        let urgent=if r==7 {205}else if routine_elapsed>18000 {160}else {106}
+        best=best_choice(t,d,best,Choice{target:desired,activity:r,site:-1,score:urgent+story_bias(world,sector,d,r)},from,tick)
     }
-    if toy.active<=0 {best=best_choice(t,d,best,Choice{target:Point{x:floor_div(toy.x,TILE),y:floor_div(toy.y,TILE)},activity:0,site:-1,score:108},from,tick)}
+    if toy.active<=0 {best=best_choice(t,d,best,Choice{target:Point{x:floor_div(toy.x,TILE),y:floor_div(toy.y,TILE)},activity:0,site:-1,score:100+story_bias(world,sector,d,0)},from,tick)}
     for i in 0..2 {
         let resident=global_player(h.residents[8+i],sector.x,sector.y)
-        let c=Choice{target:Point{x:floor_div(resident.x,TILE),y:floor_div(resident.y,TILE)},activity:1,site:-1,score:104}
-        if point_distance(c.target,from)>2 {best=best_choice(t,d,best,c,from,tick)}
+        let c=Choice{target:Point{x:floor_div(resident.x,TILE),y:floor_div(resident.y,TILE)},activity:1,site:-1,score:104+story_bias(world,sector,d,1)}
+        if point_distance(c.target,from)>2 {best=best_choice(t,d,best,c,from,tick)
+            let play=Choice{target:c.target,activity:11,site:-1,score:103+story_bias(world,sector,d,11)}
+            best=best_choice(t,d,best,play,from,tick)
+        }
     }
     for i in 0..6 {
         let target=sector_goal(world,sector.x,sector.y,i.to_i64())
         let c=Choice{target:target,activity:2,site:i.to_i64(),score:92+hash(world,sector.x+i.to_i64(),sector.y+tick/2400)%24}
         if point_distance(target,from)>2 {best=best_choice(t,d,best,c,from,tick)}
     }
+    let realm=realm_of(world)
+    // A little life beyond daily necessities: a warm evening, practical work,
+    // fishing where water exists, and unhurried moments by a viewpoint.
+    if (realm==0||realm==3||realm==4)&&moisture(world,tick)<50&&weather(world,tick)!=2 {
+        let camp=curiosity_target(world,sector,8,d.episode,0)
+        best=best_choice(t,d,best,Choice{target:camp,activity:8,site:-1,score:92+story_bias(world,sector,d,8)+(if day_phase(tick)>400 {48}else {0})},from,tick)
+    }
+    if realm==0&&weather(world,tick)!=2 {
+        let wood=object_site(t,from,TREE,world,d.episode)
+        if wood!=from {best=best_choice(t,d,best,Choice{target:wood,activity:9,site:-1,score:112+story_bias(world,sector,d,9)},from,tick)}
+    }
+    if (realm==0||realm==4||realm==7)&&weather(world,tick)!=2 {
+        let fish=object_site(t,from,WATER,world,d.episode+17)
+        if fish!=from {best=best_choice(t,d,best,Choice{target:fish,activity:10,site:-1,score:111+story_bias(world,sector,d,10)},from,tick)}
+    }
+    let overlook=sector_goal(world,sector.x,sector.y,(d.episode+3)%6)
+    if point_distance(overlook,from)>2 {best=best_choice(t,d,best,Choice{target:overlook,activity:12,site:-1,score:98+story_bias(world,sector,d,12)},from,tick)}
     // Prefer a new sector only after a reasonable local stay. Novelty is
     // reinforced by recent spatial memory, not a forever-completion gate.
     for n in 0..4 {
