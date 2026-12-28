@@ -1,7 +1,7 @@
 # Changelog
 
 ## 0.3.7 (local development)
-- Crossed sculpted firewood, charred bark and growth rings, glowing embers, organic animated flames, rising sparks and localized depth-aware warmth. Fishing and routine behavior unchanged.
+- Crossed sculpted firewood, charred bark and growth rings, glowing embers, organic animated flames, rising sparks and localized depth-aware warmth. Greenwood-only contextual river fishing and forest campfires, distinct miniature hats and resting poses, manual F interaction at valid sites; other realms remain fire- and fishing-free.
 
 ## 0.3.6 (local development)
 - Auto mode resumes an interrupted route or a quiet scene instead of resetting the daily routine. Manual movement still takes over immediately. Seeded side stories, actual nearby fishing and chopping firewood sites, warm fire visits, resident games and conversations broaden the everyday rhythm; no scores or objectives.

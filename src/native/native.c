@@ -1179,7 +1179,7 @@ static void fauna(int id,int x,int y,int kind,int heading,int state){
 static const char *npc_names[8][2]={{"MOSS","TANSY"},{"NACRE","PIP"},{"NOVA","ORBIT"},{"SAFFRON","CLAY"},{"RIME","JUNIPER"},{"LUMA","ECHO"},{"WREN","GALE"},{"BOLT","FERN"}};
 static const char *npc_roles[8][2]={{"QUIET FORESTER","BEE FRIEND"},{"WRECK ARCHIVIST","CURIOUS DIVER"},{"LONE MECHANIC","FRIENDLY BOT"},{"WIND CARTOGRAPHER","OASIS GARDENER"},{"SNOW WATCHER","PLAYFUL SLEDDER"},{"FUNGAL NATURALIST","CAVE LISTENER"},{"BIRD WATCHER","KITE MAKER"},{"GEAR REPAIRER","MACHINE GARDENER"}};
 static const char *npc_lines[8][2][3]={
- {{ "I count the leaves.","This grove knows me.","Listen. The pines breathe."},{"Every bee has a name!","Meet the queen, Daisy.","Sweet days start slowly."}},
+ {{ "I count the leaves.","Camp where the ground is clear.","Listen. The pines breathe."},{"Every bee has a name!","Meet the queen, Daisy.","Fish where the river meets the woods."}},
  {{"I archive the wrecks.","The sea keeps stories.","Leave shells with their homes."},{"I hunt for pearls, not shells.","Did that fish wink?","The reef is our treasure."}},
  {{"Relay fixed. Mostly.","The silence is company.","Rocks never talk back."},{"HELLO, NEW FRIEND.","Rock report: excellent.","I saved you a star."}},
  {{"The wind edits my maps.","No dune stays the same.","Follow the shade."},{"I grow a little green.","Water is worth waiting for.","The oasis welcomes all."}},
@@ -1442,7 +1442,7 @@ static const char *weather_names[8][4]={
 static void info_panel(void){ui_info_panel();}
 static void help_panel(void){
     static const char *keys[]={"WASD / ARROWS","SPACE","E / TAB","F","J","M","N / B","PLUS / MINUS","BRACKETS","Q / R","Z / X","C","H / ?","F11","ESC"};
-    static const char *desc[]={"MOVE","TOGGLE AUTO","Next realm","PLAY / TALK / OBSERVE","FIELD JOURNAL","MUTE ALL SOUND","RADIO / NEXT TRACK","MASTER VOLUME","RADIO VOLUME","ROTATE CAMERA","ZOOM / SCROLL","TOGGLE ACCESSORY","OPEN FIELD GUIDE","TOGGLE FULLSCREEN","CLOSE GUIDE"};
+    static const char *desc[]={"MOVE","TOGGLE AUTO","Next realm","INTERACT / FISH / CAMP","FIELD JOURNAL","MUTE ALL SOUND","RADIO / NEXT TRACK","MASTER VOLUME","RADIO VOLUME","ROTATE CAMERA","ZOOM / SCROLL","TOGGLE ACCESSORY","OPEN FIELD GUIDE","TOGGLE FULLSCREEN","CLOSE GUIDE"};
     int x=PX+14,y=PY+78;
     for(int i=0;i<15;i++){int yy=y+i*10;text(x,yy,keys[i],1,p->accent);text(x+144,yy,desc[i],1,p->ui);if(i<14)recta(x,yy+9,320,1,p->ui_muted,35);}
 }
@@ -1639,7 +1639,7 @@ void ew_explore(int sx,int sy,int activity,int storage,int regions,int goal_x,in
 }
 int ew_start_tick(void){return replay_frames?env_int("EW_START_TICK",0,0,432000):0;}
 void ew_routine(int kind,int remaining,int wetness,int episode){
-    if(kind>=4&&kind<=12&&last_routine_episode!=episode){last_routine_episode=episode;routine_visits++;routine_counts[kind]++;if(!first_routine)first_routine=kind;}
+    if(kind>=4&&kind<=12&&last_routine_episode!=episode){if(replay_frames&&env_int("EW_CONTEXT_TEST",0,0,1)==1)fprintf(stderr,"CONTEXT_START kind=%d realm=%d\n",kind,realm);last_routine_episode=episode;routine_visits++;routine_counts[kind]++;if(!first_routine)first_routine=kind;}
     routine_kind=kind>=4&&kind<=12?kind:0;routine_remaining=imax(0,remaining);ground_moisture=clamp(wetness,0,100);
 }
 void ew_life(int weather,int strength,int growth,int x,int y,int active,int phase){
@@ -1689,6 +1689,9 @@ int ew_poll(void){
     int bits=0;
     if(replay_frames&&(frame_count>=replay_frames||(capture_exit&&captured_ritual)))return -1;
     update_viewport();
+    if(replay_frames&&env_int("EW_CONTEXT_TEST",0,0,1)==1&&(frame_count==12||frame_count==36)){
+        SDL_Event f={0};f.type=SDL_EVENT_KEY_DOWN;f.key.scancode=SDL_SCANCODE_F;f.key.windowID=SDL_GetWindowID(window);SDL_PushEvent(&f);
+    }
     SDL_Event ev;
     bool captured=menu_open||journal_open;
     while(SDL_PollEvent(&ev)){

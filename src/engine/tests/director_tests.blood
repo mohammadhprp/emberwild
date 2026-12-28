@@ -82,3 +82,30 @@ test "seeded weather changes and daylight cycles without resetting story time" {
         assert day_phase(0)==0&&day_phase(10800)==250&&day_phase(21600)==500&&day_phase(32400)==750&&day_phase(43200)==0
     }
 }
+
+test "manual and auto forest activities require actual Greenwood river and woodland" {
+    for r in 0..REALMS {
+        let world=47+r*100000
+        let t=stream(blank_terrain(world),world,0,0)
+        let camp=Point{x:10,y:29}
+        let fish=Point{x:32,y:14}
+        let p=Player{x:center(camp.x),y:center(camp.y)}
+        let q=Player{x:center(fish.x),y:center(fish.y)}
+        if r==0 {
+            assert activity_site(t,camp,8)&&!activity_site(t,camp,10)
+            assert activity_site(t,fish,10)&&!activity_site(t,fish,8)
+            assert manual_activity(t,p,0)==8&&manual_activity(t,q,0)==10
+            assert !activity_allowed(t,camp,8,21600)&&!activity_allowed(t,fish,10,21600)
+            let from=Point{x:31,y:24}
+            let target=contextual_site(t,from,10,0,17)
+            assert target!=from&&activity_site(t,target,10)
+            let site=contextual_site(t,from,8,0,17)
+            assert site!=from&&activity_site(t,site,8)
+        }else {
+            assert !activity_site(t,camp,8)&&!activity_site(t,fish,10)
+            assert manual_activity(t,p,0)==0&&manual_activity(t,q,0)==0
+            let from=Point{x:31,y:24}
+            assert contextual_site(t,from,8,0,17)==from&&contextual_site(t,from,10,0,17)==from
+        }
+    }
+}

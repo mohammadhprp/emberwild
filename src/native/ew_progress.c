@@ -191,7 +191,13 @@ static bool replay(void){
 int ew_progress_open(int proposed_seed){
     if(opened)ew_progress_close();
     reset(proposed_seed);opened=1;storage=0;
-    if(replay())return seed;
+    if(replay()){
+        // Optional explicit test coordinates only for isolated replay files.
+        const char *xx=getenv("EW_TEST_X"),*yy=getenv("EW_TEST_Y"),*rr=getenv("EW_TEST_REALM");
+        if(xx&&yy&&rr){char *ex,*ey,*er;long x=strtol(xx,&ex,10),y=strtol(yy,&ey,10),r=strtol(rr,&er,10);
+            if(!*ex&&!*ey&&!*er&&x>=-POS_MAX&&x<=POS_MAX&&y>=-POS_MAX&&y<=POS_MAX&&r>=0&&r<REALMS){current=(int)r;xpos[r]=(int)x;ypos[r]=(int)y;}}
+        return seed;
+    }
     const char *home=getenv("HOME");
     if(!home||home[0]!='/'){unavailable();return seed;}
     char dir[PATH_MAX];

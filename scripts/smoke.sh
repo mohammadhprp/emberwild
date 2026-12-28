@@ -22,4 +22,5 @@ SDL_AUDIODRIVER=dummy EW_OUTFIT=1 EW_SEED=47 EW_REALM=0 EW_VIEW=0 EW_WIDTH=1000 
 cat "$log"
 grep -q '8 realm beds, 7 music tracks, discovery 1' "$log"
 grep -q 'dummy audio controls' "$log"
+sh scripts/test-context.sh "$exe"
 echo 'Signed native smoke: all eight manual toys, autonomous seam and encounter, resized settings/dummy audio passed.'

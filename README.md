@@ -37,7 +37,7 @@ sh scripts/smoke.sh
 open 'dist/Emberwild 3D.app'
 ```
 
-WASD/arrows move, Space toggles auto, E/Tab changes realm, F interacts, Q/R rotates, scroll zooms, C toggles accessories. The complete controls are in the field guide.
+WASD/arrows move, Space toggles auto, E/Tab changes realm, F interacts (at a suitable Greenwood riverbank, fish; in a dry woodland clearing, camp; F again stops), Q/R rotates, scroll zooms, C toggles accessories. The complete controls are in the field guide.
 
 Local audio is distributed as lossless FLAC segments and automatically restored to the exact original PCM by the native macOS decoder during build (no network). The simulation is Blood at 120 fixed steps per second; SDL3 presents a real CPU-rasterized 3D scene via Metal. [Engine and verification](docs/ENGINE.md) · [Contributing](CONTRIBUTING.md) · [Changelog](CHANGELOG.md)
 

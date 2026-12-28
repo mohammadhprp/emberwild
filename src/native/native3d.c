@@ -363,15 +363,42 @@ static void player_outfit(float x,float y,float z,float cell,float depth,float f
     const float lx=mirror_art?-fy:fy,ly=mirror_art?fx:-fx;
     art_draw((ArtKind)(ART_CLOTH_GREEN+realm),x+fx*front-lx*8*cell,y+fy*front-ly*8*cell,z+4*cell,cell,cell*.22f,fx,fy,palette[realm],false,0);
 }
+// Select a clear staging side for the actual forest camp; camera angle
+// does not change its physical position.
+static Vec3 camp_position(float x,float y){
+    int tx=floor_div((int)floorf(x),TILE),ty=floor_div((int)floorf(y),TILE);
+    static const int dx[]={1,0,-1,0},dy[]={0,1,0,-1};
+    for(int i=0;i<4;i++)if(tile_at(tx+dx[i],ty+dy[i])==GROUND)
+        return (Vec3){tx*TILE+8+dx[i]*14,ty*TILE+8+dy[i]*14,0};
+    return (Vec3){x+9,y+7,0};
+}
+static void role_hat(float x,float y,float z,float cell,int kind){
+    // Small distinct headwear, not a fitted suit. The original ghost eyes,
+    // face, feet and orange silhouette remain readable.
+    if(kind==10){
+        // Ochre fisherman's brim and patinated sage crown.
+        box3(x,y,z+27.5f*cell,12.1f*cell,8.0f*cell,.75f,0x8c7347);
+        box3(x,y,z+28.3f*cell,8.0f*cell,5.8f*cell,2.6f,0x7f9b68);
+        box3(x,y,z+28.3f*cell,8.2f*cell,6.0f*cell,.65f,0xc9aa62);
+    }else if(kind==8){
+        // Ranger's compact crimson neckerchief; drawn on the headwear as a
+        // tiny ember badge, never across the face.
+        box3(x,y,z+27.5f*cell,8.8f*cell,6.0f*cell,.65f,0x7c5339);
+        box3(x,y,z+28.1f*cell,6.0f*cell,5.0f*cell,2.2f,0x946346);
+        box3(x,y,z+28.1f*cell,6.1f*cell,5.1f*cell,.5f,0xba6941);
+    }
+}
 static int ghost_look=1;
 static void family_ghost(float x,float y,float z,int id,bool player,int vx,int vy){
     float fx,fy;facing_art(&fx,&fy);float cell=player?.80f:.64f,depth=cell*.72f;
+    int role=player&&realm==0&&routine_remaining>0&&(routine_kind==8||routine_kind==10)?routine_kind:0;
     float bob=(sinf(frame_tick*.072f+id*1.1f)+1)*.52f;
+    if(role)bob=-.65f+(sinf(frame_tick*.035f)+1)*.13f;
     if(abs(vx)+abs(vy)>15)bob+=.65f*fabsf(sinf(frame_tick*.13f));
     static const Color family[8][2]={{0x66ae60,0xe8c159},{0x48b4b1,0xc09bd8},{0x80a9d8,0xe0cfa0},{0xd99756,0x81ae77},{0x78b5d8,0xc091ad},{0xa88bd2,0x53b8aa},{0x80b6c5,0xd1a6d9},{0xc3a267,0x83ba76}};
     Color body=player?0xff6505:family[realm][id&1];ArtPaint paint={body,scale_color(body,.89f),scale_color(body,.67f),blend_color(body,0xffdd9b,.32f)};
     if(player&&abs(vx)+abs(vy)>15){float sx=(vx*(view_cos-view_sin)-vy*(view_sin+view_cos));if(fabsf(sx)>10)ghost_look=sx>0?1:-1;}
-    mirror_art=player&&ghost_look<0;art_draw(ART_GHOST,x,y,z+bob,cell,depth,fx,fy,paint,true,frame_tick+id*19);if(player)player_outfit(x,y,z+bob,cell,depth,fx,fy);mirror_art=false;
+    mirror_art=player&&ghost_look<0;art_draw(ART_GHOST,x,y,z+bob,cell,depth,fx,fy,paint,true,frame_tick+id*19);if(player)player_outfit(x,y,z+bob,cell,depth,fx,fy);mirror_art=false;if(role)role_hat(x,y,z+bob,cell,role);
     if(realm==1||realm==2){
         // Thin angular oxygen visor frame surrounds the original ghost face;
         // the orange silhouette and white offset eyes remain unobstructed.
@@ -452,7 +479,7 @@ static void routine3(float x,float y){
         for(int i=0;i<5;i++)box3(hx-dx*i*.65f,hy-dy*i*.65f,hz+i*swing*.34f,.65f,.65f,.8f,0xb48a5d);
         box3(hx,hy,hz-.2f,2.6f,2.0f,1.2f,0xb5c1c1);
         if(swing<.08f)for(int i=0;i<3;i++)box3(ax+lx*(i-1)*2,ay+ly*(i-1)*2,2.9f+i*.45f,.45f,.45f,.5f,0xe6c08a);
-    }else if(routine_kind==10){
+    }else if(routine_kind==10&&realm==0){
         // The rod reaches a real neighboring water tile, never a fake pond.
         float dx=0,dy=0;int tx=floor_div((int)floorf(x),TILE),ty=floor_div((int)floorf(y),TILE);
         if(tile_at(tx-1,ty)==WATER)dx=-1;else if(tile_at(tx+1,ty)==WATER)dx=1;else if(tile_at(tx,ty-1)==WATER)dy=-1;else if(tile_at(tx,ty+1)==WATER)dy=1;
@@ -493,8 +520,8 @@ static void routine3(float x,float y){
             box3(sx+fx*2,sy+fy*2,8,7.5f,6.5f,.8f,realm==4?0xe1e9e9:p->bridge_hi);
         }
         float bx=x+lx*11+fx*5,by=y+ly*11+fy*5;
-        bool fire=(routine_kind==6||routine_kind==8)&&(realm==0||realm==3||realm==4)&&ground_moisture<50;
-        if(fire)campfire3(bx+lx*3,by+ly*3);
+        bool fire=routine_kind==8&&realm==0&&ground_moisture<50;
+        if(fire){Vec3 at=camp_position(x,y);campfire3(at.x,at.y);}
         else {box3(bx,by,0,5.8f,5.8f,1.5f,p->rock_dark);box3(bx,by,1.5f,2.6f,2.6f,2.5f,0xe9ce87);box3(bx,by,4,2.9f,2.9f,.45f,p->rock_hi);}
     }
 }

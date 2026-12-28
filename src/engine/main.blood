@@ -131,7 +131,7 @@ pub fn main() {
             if input<0 {break}
             if input&16!=0 {
                 if auto {auto=false;suspended_ritual=ritual;ritual=0}
-                else {auto=true;ritual=suspended_ritual;suspended_ritual=0;if next>=0 {director_commit(mut director,next,tick)}}
+                else {auto=true;if ritual==0 {ritual=suspended_ritual};suspended_ritual=0;if next>=0 {director_commit(mut director,next,tick)}}
             }
             if input&15!=0 {
                 if auto||next>=0||wait>0 {if next>=0 {director_interrupt(mut director,choice,tick)};auto=false;next=-1;wait=0;ritual=0;suspended_ritual=0}
@@ -158,14 +158,22 @@ pub fn main() {
                 conversation[0]=0;conversation[1]=0
             }
             if input&64!=0&&!auto {
+                let was_ritual=ritual
                 if next>=0 {director_interrupt(mut director,choice,tick)};next=-1;wait=0;ritual=0;suspended_ritual=0
                 let npc=nearby_resident(h,p)
                 let nearest=inspect_near_at(local_seed,local_player(p,sector.x,sector.y))
-                if toy.active>0||toy_near(toy,p) {
+                let contextual=manual_activity(terrain,p,tick)
+                if was_ritual==8||was_ritual==10 {
+                    // F again dismisses the current activity.
+                }else if toy.active>0||toy_near(toy,p) {
                     toy=toy_toggle(toy,p)
                 }else if npc>=0 {
                     speaker=npc;line=conversation[npc.to_u64()]%3;conversation[npc.to_u64()]+=1;dialogue_ticks=600
                     if remember(realm,sector,3,npc)<0 {unavailable=true}
+                }else if contextual!=0 {
+                    ritual=contextual;activity=contextual;wait=activity_pause(contextual)
+                    director.episode+=1
+                    p=Player{x:p.x,y:p.y}
                 }else if nearest>=0 {
                     if remember(realm,sector,1,nearest)<0 {unavailable=true}
                     discovered=mark(discovered,nearest,6);observation=nearest;display_ticks=360
@@ -198,7 +206,7 @@ pub fn main() {
                                 if next<0 {
                                     let npc=nearby_resident(h,p)
                                     let social=activity==1||activity==11
-                                    let fulfilled=!social||npc>=0
+                                    let fulfilled=(!social||npc>=0)&&((activity!=8&&activity!=10)||activity_allowed(terrain,choice.target,activity,tick))
                                     director_remember(mut director,choice,tick,fulfilled)
                                     if activity==0 {toy=toy_toggle(toy,p)}
                                     if index>=0 {if remember(realm,sector,1,index)<0 {unavailable=true};discovered=mark(discovered,index,6);observation=index;display_ticks=360}
@@ -222,7 +230,8 @@ pub fn main() {
                         }
                     }
                     p=director_motion(terrain,toy,p,at,moving)
-                }else{p=toy_motion(terrain,toy,p,dx,dy)}
+                }else{p=toy_motion(terrain,toy,p,dx,dy);if ritual>0&&wait>0 {wait-=1;if wait==0 {ritual=0}}}
+                if (ritual==8||ritual==10)&&tick%30==0&&!activity_allowed(terrain,Point{x:floor_div(p.x,TILE),y:floor_div(p.y,TILE)},ritual,tick) {wait=0;ritual=0}
                 if ritual==11&&wait>0&&nearby_resident(h,p)<0 {wait=0;ritual=0;speaker=-1;dialogue_ticks=0}
                 if ritual==5&&wait>0&&tick%60==0 {let recovered=tend_nearby(mut h,p);if recovered>0 {display_ticks=0}}
                 toy=toy_step(seed,toy,p)

@@ -71,6 +71,49 @@ fn object_site(t:Terrain,from:Point,kind:i64,world:i64,episode:i64)->Point {
     }
     best
 }
+// Greenwood WATER is only its seeded meandering river. Require a real
+// cardinal bank, and a nearby grove; bridges are not fishing sites.
+// Camp is dry ground in a grove, away from the bank and built landmarks.
+fn wooded_site(t:Terrain,at:Point)->bool {
+    let trees:i64=0
+    for ox in 0..7 {for oy in 0..7 {
+        if terrain_tile(t,at.x+ox.to_i64()-3,at.y+oy.to_i64()-3)==TREE {trees+=1}
+    }}
+    trees>=4
+}
+fn activity_site(t:Terrain,at:Point,activity:i64)->bool {
+    if realm_of(t.seed)!=0||!contains(t,at.x,at.y)||!world_fits(t,center(at.x),center(at.y)){return false}
+    let kind=terrain_tile(t,at.x,at.y)
+    if kind!=GROUND {return false}
+    let bank=terrain_tile(t,at.x-1,at.y)==WATER||terrain_tile(t,at.x+1,at.y)==WATER||terrain_tile(t,at.x,at.y-1)==WATER||terrain_tile(t,at.x,at.y+1)==WATER
+    if activity==10 {return bank&&wooded_site(t,at)}
+    if activity!=8||bank {return false}
+    // At least one clear cardinal staging tile; the renderer places the
+    // miniature fire toward an open side, not inside a tree or river.
+    let open=terrain_tile(t,at.x-1,at.y)==GROUND||terrain_tile(t,at.x+1,at.y)==GROUND||terrain_tile(t,at.x,at.y-1)==GROUND||terrain_tile(t,at.x,at.y+1)==GROUND
+    open&&wooded_site(t,at)
+}
+fn activity_allowed(t:Terrain,at:Point,activity:i64,tick:i64)->bool {
+    if !activity_site(t,at,activity)||weather(t.seed,tick)==2 {return false}
+    activity==10||moisture(t.seed,tick)<50
+}
+fn contextual_site(t:Terrain,from:Point,activity:i64,tick:i64,episode:i64)->Point {
+    let best=from;let score:i64=-999999
+    for ox in 0..29 {for oy in 0..29 {
+        let at=Point{x:from.x+ox.to_i64()-14,y:from.y+oy.to_i64()-14}
+        let dist=point_distance(at,from)
+        if dist<2||dist>20||!activity_allowed(t,at,activity,tick){continue}
+        let value=hash(t.seed+episode*49,at.x,at.y)%24-dist*3
+        if value>score {best=at;score=value}
+    }}
+    best
+}
+fn manual_activity(t:Terrain,p:Player,tick:i64)->i64 {
+    let at=Point{x:floor_div(p.x,TILE),y:floor_div(p.y,TILE)}
+    if activity_allowed(t,at,10,tick){return 10}
+    if activity_allowed(t,at,8,tick){return 8}
+    0
+}
 fn director_remember(mut d:Director,c:Choice,tick:i64,arrived_goal:bool) {
     let k=d.cursor.to_u64();d.targets[k]=c.target;d.stamps[k]=tick;d.rejected[k]=if arrived_goal {0}else {1};d.cursor=(d.cursor+1)%24
     if arrived_goal {d.last[c.activity.to_u64()]=tick;d.arrivals+=1}else {d.failures+=1}
@@ -134,16 +177,16 @@ fn director_choose(t:Terrain,d:Director,h:HabitatCache,toy:Toy,p:Player,sector:P
     let realm=realm_of(world)
     // A little life beyond daily necessities: a warm evening, practical work,
     // fishing where water exists, and unhurried moments by a viewpoint.
-    if (realm==0||realm==3||realm==4)&&moisture(world,tick)<50&&weather(world,tick)!=2 {
-        let camp=curiosity_target(world,sector,8,d.episode,0)
-        best=best_choice(t,d,best,Choice{target:camp,activity:8,site:-1,score:92+story_bias(world,sector,d,8)+(if day_phase(tick)>400 {48}else {0})},from,tick)
+    if realm==0&&moisture(world,tick)<50&&weather(world,tick)!=2 {
+        let camp=contextual_site(t,from,8,tick,d.episode)
+        if camp!=from {best=best_choice(t,d,best,Choice{target:camp,activity:8,site:-1,score:92+story_bias(world,sector,d,8)+(if day_phase(tick)>400 {48}else {0})},from,tick)}
     }
     if realm==0&&weather(world,tick)!=2 {
         let wood=object_site(t,from,TREE,world,d.episode)
         if wood!=from {best=best_choice(t,d,best,Choice{target:wood,activity:9,site:-1,score:112+story_bias(world,sector,d,9)},from,tick)}
     }
-    if (realm==0||realm==4||realm==7)&&weather(world,tick)!=2 {
-        let fish=object_site(t,from,WATER,world,d.episode+17)
+    if realm==0&&weather(world,tick)!=2 {
+        let fish=contextual_site(t,from,10,tick,d.episode+17)
         if fish!=from {best=best_choice(t,d,best,Choice{target:fish,activity:10,site:-1,score:111+story_bias(world,sector,d,10)},from,tick)}
     }
     let overlook=sector_goal(world,sector.x,sector.y,(d.episode+3)%6)
